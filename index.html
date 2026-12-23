@@ -70,6 +70,9 @@ img.foto{max-width:100%;border-radius:14px;margin-top:8px}
 .foto-mais .mais{font-size:2.2rem;line-height:1;color:var(--yel);-webkit-text-stroke:1.5px var(--navy)}
 .foto-mais small{color:var(--mut);font-weight:700}
 .foto-legenda{font-size:.74rem;color:var(--mut);margin-top:4px}
+.ajuda p{line-height:1.55;margin:8px 0}.ajuda ul,.ajuda ol{margin:6px 0 10px;padding-left:22px;line-height:1.55}
+.ajuda li{margin:5px 0}.ajuda .dica{background:rgba(255,198,26,.16);border:1.5px solid rgba(255,198,26,.55);border-radius:14px;padding:11px 13px;margin:10px 0;line-height:1.5}
+.ajuda .ex{background:rgba(21,80,184,.08);border-left:4px solid var(--navy2);border-radius:0 12px 12px 0;padding:9px 12px;margin:10px 0;line-height:1.5}
 @media print{.fotos-grid{grid-template-columns:repeat(3,1fr)}.foto-thumb{break-inside:avoid}}
 @media(min-width:900px){main{padding:20px}.card{padding:22px}}
 @media(max-width:560px){.kv{grid-template-columns:116px 1fr}th,td{padding:8px 5px}.checkitem{flex-direction:column;align-items:flex-start}.searchbtn{padding:10px 12px}}
@@ -86,7 +89,7 @@ img.foto{max-width:100%;border-radius:14px;margin-top:8px}
 
 <script>
 "use strict";
-const VERSAO="v1.1.0";
+const VERSAO="v1.3.0";
 const LS_KEY="pj_supervisao_v1", LS_TEMA="pj_supervisao_tema_v1", LS_SESSAO="pj_supervisao_sessao_v1";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -120,6 +123,7 @@ let tela="painel", cadAba="colaboradores";
 function vistNovo(){return{checks:{},areas:{},fotos:{},fotosSituacao:[],abertas:{identificacao:true},form:{}}}
 let vist=vistNovo();
 let filtros={periodo:"todos",supervisor:"",situacao:""};
+let ajudaAbertas={inicio:true}, ajudaBusca="";
 
 function carregar(){try{const d=JSON.parse(localStorage.getItem(LS_KEY));if(d&&d.listas)return Object.assign(estadoPadrao(),d)}catch(e){}return estadoPadrao()}
 function salvar(){localStorage.setItem(LS_KEY,JSON.stringify(DB))}
@@ -164,7 +168,7 @@ function render(){
  aplicarTema();
  if(!usuario()){telaLogin();return}
  const u=usuario();
- const abas=[["painel","🏠 Painel"],["turnos","👥 Turnos"],["vistoria","📋 Vistoria"],["relatorios","📊 Relatórios"]];
+ const abas=[["painel","🏠 Painel"],["turnos","👥 Turnos"],["vistoria","📋 Vistoria"],["relatorios","📊 Relatórios"],["ajuda","❓ Ajuda"]];
  let corpo="";
  if(tela==="painel")corpo=telaPainel();
  else if(tela==="turnos")corpo=telaTurnos();
@@ -173,6 +177,7 @@ function render(){
  else if(tela==="cadastros")corpo=telaCadastros();
  else if(tela==="usuarios")corpo=telaUsuarios();
  else if(tela==="config")corpo=telaConfig();
+ else if(tela==="ajuda")corpo=telaAjuda();
  $("app").innerHTML=`
  <header class="top"><button class="iconbtn" onclick="abrirDrawer()">☰</button>${logoPJ(42)}
   <div style="flex:1"><h1>PJ Supervisão</h1><small>${esc(u.nome)} · ${u.perfil==="admin"?"Administrador":esc(u.turno||"Supervisor")} · ${VERSAO}</small></div>
@@ -185,7 +190,7 @@ function ir(t){tela=t;fecharDrawer();render();window.scrollTo(0,0)}
 function abrirDrawer(){
  const ativos=DB.turnos.filter(t=>t.status==="ativo").length;
  $("drawerPainel").innerHTML=`<div class="row">${logoPJ(50)}<div><b>PJ Supervisão</b><div class="mut small">PJ Tecnologia e Sistemas · ${VERSAO}</div><div class="mut small">${ativos} turno(s) ativo(s)</div></div></div>
- ${[["cadastros","⚙️ Cadastros"],["usuarios","👤 Usuários"],["config","🛠️ Configuração e backup"]].map(([t,n])=>`<button class="item" onclick="ir('${t}')">${n}</button>`).join("")}
+ ${[["cadastros","⚙️ Cadastros"],["usuarios","👤 Usuários"],["config","🛠️ Configuração e backup"],["ajuda","❓ Ajuda — como funciona"]].map(([t,n])=>`<button class="item" onclick="ir('${t}')">${n}</button>`).join("")}
  <button class="item" onclick="sair()">🚪 Sair</button>`;
  $("drawer").classList.add("aberto");
 }
@@ -527,6 +532,121 @@ function vistoriasFiltradas(){
   &&(!filtros.situacao||(v.situacao||"").includes(filtros.situacao)))
   .sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora));
 }
+
+/* ===== Indicadores profissionais (v1.2.0) ===== */
+function dataISO(d){return d.toISOString().slice(0,10)}
+function somaDias(iso,n){const d=new Date(iso+"T12:00:00");d.setDate(d.getDate()+n);return dataISO(d)}
+function parseResolvida(v){if(!v.resolvidaEm)return null;const m=String(v.resolvidaEm).match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/);if(!m)return null;return new Date(+m[3],+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0))}
+function inicioVistoria(v){return new Date((v.data||hoje())+"T"+(v.hora||"00:00")+":00")}
+function itensNC(v){const out=[];const nomes={uniforme:"Uniforme",equipamentos:"Equipamentos",moto:"Moto da ronda",ronda:"Ronda"};
+ Object.entries(v.checks||{}).forEach(([g,itens])=>{Object.entries(itens||{}).forEach(([item,st])=>{
+  if(["irregular","atencao","inoperante"].includes(st)){const area=AREAS.find(a=>"area_"+a.id===g);
+   out.push({grupo:area?area.nome.replace(/^\S+\s/,""):(nomes[g]||g),item,status:st})}})});
+ if((v.rondaStatus||"").includes("🔴")||(v.rondaStatus||"").includes("Não"))out.push({grupo:"Ronda",item:"Ronda não realizada / irregular",status:"irregular"});
+ return out}
+function metricas(lista){
+ const total=lista.length,conformes=lista.filter(v=>(v.situacao||"").includes("✅")).length;
+ const graves=lista.filter(v=>(v.situacao||"").includes("🔴")).length;
+ const pendAbertas=lista.filter(v=>v.providencias&&!v.resolvidaEm);
+ const resolvidas=lista.filter(v=>v.providencias&&v.resolvidaEm&&parseResolvida(v));
+ const tempos=resolvidas.map(v=>(parseResolvida(v)-inicioVistoria(v))/864e5).filter(x=>x>=0);
+ const postosVisitados=new Set(lista.map(v=>v.posto).filter(Boolean));
+ const ncs=lista.flatMap(v=>itensNC(v).map(x=>({...x,posto:v.posto,data:v.data})));
+ return{total,conformes,graves,conformidade:total?Math.round(conformes/total*100):null,
+  pendAbertas,resolvidas:resolvidas.length,
+  tempoMedio:tempos.length?Math.round(tempos.reduce((a,b)=>a+b,0)/tempos.length*10)/10:null,
+  postosVisitados:postosVisitados.size,ncs,totalNC:ncs.length,
+  fotos:lista.reduce((a,v)=>a+fotosDaVistoria(v).length,0)}}
+function listaPeriodo(inicio,fim){return DB.vistorias.filter(v=>v.data>=inicio&&v.data<fim
+ &&(!filtros.supervisor||v.supervisor===filtros.supervisor)
+ &&(!filtros.situacao||(v.situacao||"").includes(filtros.situacao)))}
+function comparativoPeriodo(){
+ const dias=filtros.periodo==="todos"?30:({7:7,30:30,90:90}[filtros.periodo]||30);
+ const fim=somaDias(hoje(),1),ini=somaDias(fim,-dias),iniAnt=somaDias(ini,-dias);
+ return{dias,atual:metricas(listaPeriodo(ini,fim)),anterior:metricas(listaPeriodo(iniAnt,ini))}}
+function delta(atual,anterior,sufixo,inverso){
+ if(atual==null||anterior==null)return`<span class="mut small">sem base anterior</span>`;
+ const d=Math.round((atual-anterior)*10)/10;if(d===0)return`<span class="badge b-mut">= período anterior</span>`;
+ const bom=inverso?d<0:d>0;return`<span class="badge ${bom?"b-ok":"b-bad"}">${d>0?"▲":"▼"} ${Math.abs(d)}${sufixo||""} vs anterior</span>`}
+function topNC(lista){const m={};lista.forEach(v=>itensNC(v).forEach(x=>{const k=x.grupo+" · "+x.item;
+ m[k]=m[k]||{rotulo:k,n:0,postos:new Set()};m[k].n++;m[k].postos.add(v.posto)}));
+ return Object.values(m).sort((a,b)=>b.n-a.n).slice(0,8)}
+function reincidencias(lista){const m={};lista.forEach(v=>itensNC(v).forEach(x=>{const k=v.posto+"|"+x.item;
+ m[k]=m[k]||{posto:v.posto,item:x.item,grupo:x.grupo,n:0,datas:[]};m[k].n++;m[k].datas.push(v.data)}));
+ return Object.values(m).filter(x=>x.n>=2).sort((a,b)=>b.n-a.n).slice(0,8)}
+function evolucaoConformidade(){const blocos=[];
+ for(let i=5;i>=0;i--){const fim=somaDias(hoje(),1-i*7),ini=somaDias(fim,-7);
+  const l=listaPeriodo(ini,fim),m=metricas(l);
+  blocos.push({rotulo:fmtData(ini).slice(0,5),n:m.total,conf:m.conformidade})}
+ return blocos}
+function idadePendencia(v){return Math.max(0,Math.floor((Date.now()-inicioVistoria(v))/864e5))}
+function coberturaHorarios(lista){let diurno=0,noturno=0,madrugada=0,fds=0;
+ lista.forEach(v=>{const h=parseInt((v.hora||"12").slice(0,2),10);
+  if(h>=6&&h<18)diurno++;else if(h>=18)noturno++;else madrugada++;
+  const dia=new Date((v.data||hoje())+"T12:00:00").getDay();if(dia===0||dia===6)fds++});
+ return{diurno,noturno,madrugada,fds}}
+function exportarIndicadoresCSV(){const lista=vistoriasFiltradas(),m=metricas(lista),c=comparativoPeriodo();
+ const linhas=[["Indicador","Período filtrado","Período anterior ("+c.dias+" dias)"],
+ ["Vistorias",m.total,c.anterior.total],["Conformidade %",m.conformidade??"",c.anterior.conformidade??""],
+ ["Inconformidades graves",m.graves,c.anterior.graves],["Itens não conformes",m.totalNC,c.anterior.totalNC],
+ ["Pendências abertas",m.pendAbertas.length,c.anterior.pendAbertas.length],
+ ["Tempo médio de resolução (dias)",m.tempoMedio??"",c.anterior.tempoMedio??""],
+ ["Postos visitados",m.postosVisitados,c.anterior.postosVisitados],["Fotos anexadas",m.fotos,c.anterior.fotos],[],
+ ["Top não conformidades","Ocorrências","Postos afetados"],
+ ...topNC(lista).map(x=>[x.rotulo,x.n,x.postos.size]),[],
+ ["Reincidências (posto + item)","Vezes","Última data"],
+ ...reincidencias(lista).map(x=>[x.posto+" · "+x.item,x.n,fmtData([...x.datas].sort().pop())]),[],
+ ["Plano de ação — pendências abertas","Posto","Dias aberta","Acompanhamento"],
+ ...m.pendAbertas.map(v=>[v.providencias,v.posto,idadePendencia(v),v.supervisor])];
+ baixarCSV("indicadores-pj-supervisao.csv",linhas)}
+function cardsIndicadores(lista){
+ const m=metricas(lista),c=comparativoPeriodo(),top=topNC(lista),rein=reincidencias(lista),
+  evo=evolucaoConformidade(),cob=coberturaHorarios(lista);
+ const postosCad=DB.listas.postos.length;
+ const cobPostos=postosCad?Math.round(m.postosVisitados/postosCad*100):null;
+ const semaforo=m.conformidade==null?["⚪","Sem vistorias no filtro"]:m.conformidade>=90?["🟢","Operação conforme"]:m.conformidade>=70?["🟡","Atenção — ressalvas recorrentes"]:["🔴","Ação corretiva necessária"];
+ const vencidas=m.pendAbertas.filter(v=>idadePendencia(v)>7);
+ const periodoTxt={"todos":"todos os períodos","7":"últimos 7 dias","30":"últimos 30 dias","90":"últimos 90 dias"}[filtros.periodo];
+ return`
+ <div class="card"><h2>🧭 Resumo executivo</h2>
+  <p style="margin:4px 0"><b>${semaforo[0]} ${semaforo[1]}</b> · ${esc(periodoTxt)}${filtros.supervisor?" · "+esc(filtros.supervisor):""} · gerado em ${fmtData(hoje())} ${agoraHora()}</p>
+  <p class="mut" style="margin:4px 0">${m.total} vistoria(s) em ${m.postosVisitados} posto(s), conformidade de <b>${m.conformidade??"—"}%</b>, ${m.graves} inconformidade(s) grave(s), ${m.totalNC} item(ns) não conforme(s) e ${m.pendAbertas.length} pendência(s) aberta(s)${vencidas.length?`, sendo <b>${vencidas.length} há mais de 7 dias</b>`:""}.
+  ${top.length?`Principal desvio: <b>${esc(top[0].rotulo)}</b> (${top[0].n}×).`:"Nenhum item não conforme registrado no filtro."}
+  ${rein.length?`Há <b>${rein.length} reincidência(s)</b> de mesmo item no mesmo posto — prioridade do plano de ação.`:""}</p>
+  <div class="row no-print"><button class="btn ghost" onclick="exportarIndicadoresCSV()">📈 Indicadores Excel/CSV</button></div></div>
+ <div class="card"><h2>🎯 Indicadores do período</h2><div class="grid">
+  <div class="stat"><b>${m.conformidade??"—"}%</b><span>Conformidade</span><br>${delta(c.atual.conformidade,c.anterior.conformidade," p.p.")}</div>
+  <div class="stat"><b>${cobPostos??"—"}%</b><span>Cobertura de postos</span><br><span class="mut small">${m.postosVisitados}/${postosCad} cadastrados</span></div>
+  <div class="stat"><b>${m.tempoMedio??"—"}</b><span>Tempo médio resolução (dias)</span><br>${delta(c.atual.tempoMedio,c.anterior.tempoMedio,"d",true)}</div>
+  <div class="stat"><b>${m.pendAbertas.length}</b><span>Pendências abertas</span><br><span class="badge ${vencidas.length?"b-bad":"b-ok"}">${vencidas.length} há +7 dias</span></div>
+  <div class="stat"><b>${m.totalNC}</b><span>Itens não conformes</span><br>${delta(c.atual.totalNC,c.anterior.totalNC,"",true)}</div>
+  <div class="stat"><b>${rein.length}</b><span>Reincidências</span><br><span class="mut small">mesmo item/posto ≥2×</span></div></div>
+  <p class="mut small">Comparativo: últimos ${c.dias} dias × ${c.dias} dias anteriores (mesmos filtros de supervisor/situação). Sem meta/SLA cadastrado, os números são só dos registros — nada estimado.</p></div>
+ <div class="card"><h2>📈 Evolução da conformidade (6 semanas)</h2>
+  ${evo.map(b=>`<div class="checkitem"><span style="min-width:86px">Sem. ${b.rotulo}</span>
+   <span class="barra"><i style="width:${b.conf??0}%"></i></span>
+   <span class="badge ${b.conf==null?"b-mut":b.conf>=90?"b-ok":b.conf>=70?"b-warn":"b-bad"}">${b.conf==null?"sem vistoria":b.conf+"% · "+b.n}</span></div>`).join("")}
+  <h3>🕐 Cobertura por horário (filtro atual)</h3>
+  <p class="mut" style="margin:4px 0">☀️ Diurno (06–18h): <b>${cob.diurno}</b> · 🌙 Noturno (18–24h): <b>${cob.noturno}</b> · 🌌 Madrugada (00–06h): <b>${cob.madrugada}</b> · 📅 Fim de semana: <b>${cob.fds}</b></p>
+  ${cob.madrugada===0&&m.total>=5?`<p class="mut small">⚠️ Nenhuma vistoria de madrugada no período — supervisão só em horário comercial conhece metade da operação.</p>`:""}</div>
+ <div class="card"><h2>🔎 Top não conformidades</h2>
+  ${top.length?top.map(x=>`<div class="checkitem"><span><b>${esc(x.rotulo)}</b><br><span class="mut small">${x.postos.size} posto(s) afetado(s)</span></span>
+   <span class="barra" style="max-width:140px"><i style="width:${Math.round(x.n/top[0].n*100)}%"></i></span>
+   <span class="badge b-warn">${x.n}×</span></div>`).join(""):`<p class="mut">Nenhum item irregular/atenção/inoperante no filtro. 🎉</p>`}
+  <h3>🔁 Reincidências (mesmo item, mesmo posto)</h3>
+  ${rein.length?rein.map(x=>`<div class="checkitem"><span><b>${esc(x.posto)}</b> · ${esc(x.item)}<br><span class="mut small">${esc(x.grupo)} · última em ${fmtData([...x.datas].sort().pop())}</span></span>
+   <span class="badge b-bad">${x.n}×</span></div>`).join(""):`<p class="mut">Sem reincidência no filtro.</p>`}</div>
+ <div class="card"><h2>✅ Plano de ação — pendências abertas</h2>
+  ${m.pendAbertas.length?`<table><tr><th>Ação / providência</th><th>Posto</th><th>Idade</th><th>Acompanhamento</th><th></th></tr>
+   ${[...m.pendAbertas].sort((a,b)=>idadePendencia(b)-idadePendencia(a)).map(v=>{const id=idadePendencia(v);return`<tr>
+    <td>${esc(v.providencias)}<br><span class="mut small">registrada em ${fmtData(v.data)} ${esc(v.hora)}</span></td>
+    <td>${esc(v.posto)}</td><td><span class="badge ${id>7?"b-bad":id>3?"b-warn":"b-ok"}">${id}d</span></td>
+    <td>${esc(v.supervisor)}</td>
+    <td class="no-print"><button class="btn ok sm" onclick="resolverPendencia('${v.id}')">✔ Resolver</button></td></tr>`}).join("")}</table>
+   <p class="mut small">Idade contada da data da vistoria. Prazo/responsável formal por ação é sugestão futura (campo próprio na vistoria).</p>`
+  :`<p class="mut">Nenhuma pendência aberta no filtro. 🎉</p>`}</div>`;
+}
+
 function telaRelatorios(){
  const lista=vistoriasFiltradas();
  const ranking={};lista.forEach(v=>ranking[v.posto]=(ranking[v.posto]||0)+1);
@@ -548,6 +668,7 @@ function telaRelatorios(){
  <div class="row no-print" style="margin-top:12px"><button class="btn ghost" onclick="exportarVistoriasCSV()">📊 Vistorias Excel/CSV</button>
  <button class="btn ghost" onclick="exportarTurnosCSV()">🚗 Turnos/KM Excel/CSV</button>
  <button class="btn ghost" onclick="window.print()">📄 PDF (imprimir)</button></div></div>
+ ${cardsIndicadores(lista)}
  <div class="card"><h2>📍 Ranking de postos visitados</h2>
  ${rank.length?rank.map(([p,n])=>`<div class="checkitem"><span style="min-width:130px"><b>${esc(p)}</b></span><span class="barra"><i style="width:${Math.round(n/rank[0][1]*100)}%"></i></span><span class="badge b-info">${n} visita${n>1?"s":""}</span></div>`).join(""):`<p class="mut">Sem visitas no filtro.</p>`}
  <button class="btn yel no-print" style="margin-top:12px" onclick="copiarResumoDia()">💬 Copiar resumo do dia (WhatsApp)</button></div>
@@ -722,6 +843,253 @@ function copiarResumoDia(){
  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(()=>toast("Resumo copiado — cole no WhatsApp"))}
  else{prompt("Copie o resumo:",txt)}
 }
+/* ===== Ajuda / manual do sistema (v1.3.0) ===== */
+const AJUDA_SECOES=[
+{id:"inicio",titulo:"🚀 Primeiros passos — por onde começar",chaves:"login primeiro acesso administrador supervisor senha entrar sair fluxo ordem",
+corpo:`<p>O PJ Supervisão registra a <b>movimentação do supervisor</b>: ele abre o turno, vistoria os postos, registra pendências e gera relatórios. A ordem de uso no dia a dia é sempre esta:</p>
+<ol><li><b>Entrar</b> com seu usuário e senha;</li>
+<li><b>Abrir o turno</b> na aba 👥 Turnos (com a VTR e o KM inicial);</li>
+<li><b>Vistoriar</b> cada posto na aba 📋 Vistoria;</li>
+<li><b>Encerrar o turno</b> no fim do serviço, com o KM final;</li>
+<li>Conferir números e pendências no 🏠 Painel e nos 📊 Relatórios.</li></ol>
+<h3>Primeiro acesso</h3>
+<p>Na primeira vez que o sistema abre neste aparelho, ele pede <b>seu nome, um usuário e uma senha</b> (mínimo 4 caracteres). Essa primeira conta vira o <b>administrador</b> — guarde bem a senha, é ela que cria os outros usuários.</p>
+<h3>Entrar e sair</h3>
+<ul><li><b>Usuário</b>: o login simples criado pelo administrador (ex.: <i>carlos</i>). Não precisa de e-mail.</li>
+<li><b>Senha</b>: a senha daquele usuário. Se errar, aparece o aviso em vermelho na própria tela.</li>
+<li><b>Sair</b>: menu ☰ → 🚪 Sair. Faça isso ao trocar de supervisor no mesmo celular.</li></ul>
+<div class="dica">💡 <b>Assinatura automática:</b> tudo que você salva (abertura/encerramento de turno, vistoria, resolução de pendência) fica assinado com seu nome, cargo/turno, data e hora. Por isso cada supervisor deve entrar com o <b>próprio</b> login.</div>
+<p><button class="btn sm yel" onclick="ir('turnos')">👥 Ir para Turnos</button></p>`},
+
+{id:"painel",titulo:"🏠 Painel — a tela inicial",chaves:"painel indicadores cartoes pendencias ultimas vistorias turnos andamento",
+corpo:`<p>O Painel é o resumo do momento. Os 4 cartões do topo são:</p>
+<ul><li><b>Turnos ativos</b> — quantos supervisores estão em serviço agora;</li>
+<li><b>Vistorias hoje</b> — quantos postos já foram vistoriados hoje;</li>
+<li><b>Conformidade</b> — % de vistorias marcadas como “✅ Conforme — sem pendências” (de todas as registradas);</li>
+<li><b>Pendências abertas</b> — providências registradas e ainda não resolvidas.</li></ul>
+<p>Abaixo aparecem, nesta ordem: as <b>pendências abertas</b> (com botão <b>✔ Resolver</b>), os <b>turnos em andamento</b> (com botão <b>Vistoriar</b>) e as <b>últimas 5 vistorias</b>. Toque numa vistoria para abrir o card completo dela.</p>
+<div class="dica">💡 Se o Painel estiver vazio, é porque ainda não há turno aberto nem vistoria salva. Comece pela aba 👥 Turnos.</div>`},
+
+{id:"turnos",titulo:"👥 Turnos e KM da VTR",chaves:"turno abrir encerrar cancelar km inicial final percorrido vtr placa multi turnos duplicado",
+corpo:`<p>Sem turno aberto, a vistoria fica <b>bloqueada</b>. É o turno que amarra as vistorias ao supervisor e à viatura.</p>
+<h3>Abrir turno — campo a campo</h3>
+<ul><li><b>Supervisor</b> — quem está assumindo o serviço. A lista vem dos usuários cadastrados (☰ Usuários). Um supervisor só pode ter <b>um turno ativo por vez</b>; se tentar abrir outro, o sistema avisa.</li>
+<li><b>Data e hora início</b> — já vêm preenchidas com o momento atual; ajuste se o turno começou antes.</li>
+<li><b>Placa da VTR</b> — escolha na lista ou toque no <b>＋</b> ao lado para cadastrar uma placa nova na hora.</li>
+<li><b>Tipo VTR</b> — Carro, Moto, Van ou Caminhonete (também tem ＋ para adicionar outro tipo).</li>
+<li><b>KM inicial</b> — o hodômetro da viatura ao assumir. Ex.: <i>45210</i>.</li>
+<li><b>Observação inicial</b> — estado da VTR, nível de combustível, avarias já existentes.</li></ul>
+<p>Toque em <b>🟢 Abrir turno</b>. Podem existir <b>vários turnos ativos ao mesmo tempo</b> (multi turnos), um para cada supervisor.</p>
+<h3>Encerrar turno</h3>
+<p>Na lista de turnos ativos, toque em <b>🔴 Encerrar</b> e preencha data, hora e <b>KM final</b>. O sistema calcula sozinho o <b>percorrido</b> (KM final − KM inicial) e mostra a prévia enquanto você digita. KM final menor que o inicial é bloqueado, para evitar erro de digitação.</p>
+<div class="ex">Exemplo: KM inicial 45.210 e KM final 45.390 → percorrido de <b>180 km</b>.</div>
+<h3>Cancelar turno</h3>
+<p>Dentro da janela de encerramento há <b>“Cancelar turno (aberto por engano)”</b>. Use só quando o turno foi aberto por erro — as vistorias já salvas dele continuam guardadas.</p>
+<h3>Histórico de turnos</h3>
+<p>Mostra os turnos encerrados/cancelados com KM inicial → final e o percorrido. A exportação dessa lista fica em 📊 Relatórios (botão Turnos/KM Excel/CSV).</p>`},
+
+{id:"vistoria-geral",titulo:"📋 Vistoria — como funciona o formulário",chaves:"vistoria formulario secoes selo preenchimento checklist ok irregular atencao inoperante nao aplicavel salvar limpar bloqueado",
+corpo:`<p>A vistoria é o registro da visita a um posto. Ela só abre com <b>turno ativo</b>; se aparecer “🔒 Formulário bloqueado”, abra um turno primeiro.</p>
+<ul><li>O formulário tem <b>7 seções suspensas</b>: toque no título para abrir os campos, toque de novo para fechar. Fechar <b>não apaga</b> nada do que foi preenchido.</li>
+<li>O <b>selo</b> ao lado do título mostra o progresso da seção (ex.: <i>3/11</i>; vira <b>✓</b> quando completa).</li>
+<li>Só <b>posto</b> e <b>colaborador vistoriado</b> (seção 1) são obrigatórios para salvar — mas quanto mais completo, melhor o relatório.</li>
+<li><b>💾 Salvar vistoria</b> grava e volta ao Painel. <b>🗑️ Limpar</b> apaga o formulário atual (pede confirmação).</li></ul>
+<h3>Os botões do checklist</h3>
+<ul><li><b>OK</b> — item conferido e correto;</li>
+<li><b>Irregular</b> — item fora do padrão (uniforme, ronda, áreas comuns);</li>
+<li><b>Atenção</b> — funciona, mas precisa de cuidado/reparo em breve (equipamentos e moto);</li>
+<li><b>Inoperante</b> — equipamento/moto parado, sem funcionar;</li>
+<li><b>N/A</b> — não se aplica àquele posto (ex.: posto sem micro-ondas).</li></ul>
+<p>Toque no mesmo botão outra vez para <b>desmarcar</b>. Tudo que for marcado Irregular, Atenção ou Inoperante entra automaticamente nos indicadores de não conformidade dos Relatórios.</p>
+<div class="dica">💡 Não precisa preencher na ordem: abra a seção que estiver conferindo no momento e feche ao terminar.</div>`},
+
+{id:"v1",titulo:"1 · Identificação do posto",chaves:"identificacao posto local colaborador funcao segundo colaborador data horario turno posto diurno noturno 12x36",
+corpo:`<ul><li><b>Turno ativo</b> — de qual supervisor é esta vistoria. Se houver mais de um turno aberto, escolha o certo aqui; o supervisor e a VTR da vistoria vêm dele.</li>
+<li><b>Posto / Local</b> — onde a vistoria está sendo feita. Escolha na lista ou cadastre um posto novo no <b>＋</b>.</li>
+<li><b>Colaborador vistoriado</b> — o funcionário que está no posto. Lista vinda de ☰ Cadastros → Colaboradores (ou ＋ para adicionar na hora).</li>
+<li><b>Função</b> — Porteiro, Vigia, Zelador etc. (também com ＋).</li>
+<li><b>Tem 2º colaborador?</b> — se houver outra pessoa no posto (ex.: porteiro + vigia), toque <b>✅ Sim</b> e preencha nome e função do segundo. Se não, <b>❌ Não</b> e os campos somem.</li>
+<li><b>Data da visita e Horário</b> — já vêm com o momento atual; ajuste se estiver registrando uma visita feita antes.</li>
+<li><b>Turno do posto</b> — Diurno (06h–18h), Noturno (18h–06h), 12x36 Dia ou 12x36 Noite: é a escala de quem está no posto, não a do supervisor.</li></ul>`},
+
+{id:"v2",titulo:"2 · Portaria — uniforme e equipamentos",chaves:"portaria uniforme camisa calca colete calcado cracha equipamentos computador cameras cancela geladeira micro-ondas",
+corpo:`<p>Confira o colaborador e a estrutura da portaria, item a item:</p>
+<h3>👕 Uniforme do colaborador</h3>
+<p>Camisa/camiseta padrão, calça padrão, colete/jaqueta, calçado adequado, <b>crachá visível</b> e uniforme limpo e conservado. Marque <b>OK</b>, <b>Irregular</b> ou <b>N/A</b> em cada um.</p>
+<p>Em <b>“Observação do uniforme (opcional)”</b> detalhe o problema quando houver. Ex.: <i>“Sem crachá; orientado a providenciar até amanhã.”</i></p>
+<h3>📡 Equipamentos eletrônicos</h3>
+<p>Computador, câmeras de segurança, cancela/portão, geladeira e micro-ondas. Aqui os botões são <b>OK</b>, <b>Atenção</b> (funciona com problema), <b>Inoperante</b> (parado) e <b>N/A</b> (o posto não tem o item).</p>
+<div class="ex">Exemplo: câmera da entrada sem imagem → <b>Inoperante</b>. Isso entra no Top não conformidades e, se repetir no mesmo posto, vira <b>reincidência</b> no relatório.</div>`},
+
+{id:"v3",titulo:"3 · Ronda",chaves:"ronda vigia rondante moto placa pneus farois combustivel capacete frequencia pontos verificacao perimetral",
+corpo:`<ul><li><b>Tem vigia de plantão (rondante)?</b> — <b>Sim</b> abre os campos do rondante; <b>Não</b> esconde tudo e segue para o status da ronda.</li>
+<li><b>Vigia (rondante)</b> — nome de quem faz a ronda (lista de colaboradores, com ＋).</li>
+<li><b>Placa da moto</b> — escolha na lista de veículos ou cadastre no ＋.</li>
+<li><b>🔧 Moto do rondante</b> — pneus, faróis/lanternas, combustível, capacete/EPI e estado geral, com OK / Atenção / Inoperante / N/A.</li>
+<li><b>Status da ronda</b> — ✅ Sim, conforme · ⚠️ Sim, com ressalvas · 🔴 Não realizada · — Não aplicável. Ronda não realizada conta como não conformidade no relatório.</li>
+<li><b>Frequência</b> — de quanto em quanto tempo a ronda acontece (30 min, 1 hora, 2 horas, conforme escala ou esporádica). Só aparece quando a ronda foi realizada.</li>
+<li><b>Pontos de verificação</b> — rota perimetral, portões/acessos, áreas internas, iluminação externa, câmeras perimetrais e indício de invasão/vandalismo. Marque OK ou Irregular em cada ponto.</li>
+<li><b>Ocorrências / observações da ronda</b> — texto livre para o que foi encontrado no percurso.</li></ul>`},
+
+{id:"v4",titulo:"4 · Viatura fixa do posto",chaves:"viatura fixa posto tipo estado geral problemas vtr supervisor diferenca",
+corpo:`<p>É a viatura que <b>fica no posto</b> — não confunda com a VTR que o supervisor usa no turno (essa é informada ao abrir o turno).</p>
+<ul><li><b>Tem viatura fixa neste posto?</b> — <b>Não</b> encerra a seção (“campos não aplicáveis”).</li>
+<li><b>Tipo da viatura fixa</b> — Carro, Moto, Van ou Caminhonete (com ＋ para outro tipo).</li>
+<li><b>Estado geral</b> — OK, Atenção ou Com problemas.</li>
+<li><b>Observação da viatura fixa (opcional)</b> — detalhe avarias, manutenção pendente etc.</li></ul>`},
+
+{id:"v5",titulo:"5 · Áreas comuns",chaves:"areas comuns hall recepcao piscina salao churrasqueira garagem estacionamento corredores outro local inspecao",
+corpo:`<p>Inspeção dos espaços do condomínio/empresa. Cada área é uma lista suspensa própria — toque no nome para abrir os itens:</p>
+<ul><li><b>🚪 Hall de Entrada / Recepção</b> — limpeza, iluminação, controle de acesso, câmeras, interfone e objetos irregulares;</li>
+<li><b>🏊 Área de Lazer</b> — piscina, mobiliário, iluminação, churrasqueira/salão, câmeras, acesso restrito e ocupação indevida;</li>
+<li><b>🅿️ Garagem / Estacionamento</b> — vagas, sinalização, veículos irregulares e cancela/portão;</li>
+<li><b>🚶 Corredores</b> — saídas de emergência livres e ausência de objetos no corredor.</li></ul>
+<p>Marque OK / Irregular / N/A item a item e use <b>Observações</b> de cada área para detalhar. O status da área (conforme/irregular) é calculado sozinho a partir das marcações.</p>
+<p><b>📍 Outro local / área específica</b> — para um espaço que não está na lista: informe o nome (ex.: <i>Playground, Cobertura</i>) e as observações.</p>
+<div class="dica">💡 Achou algo errado numa área? Fotografe e anexe na seção 7 · Fotos da situação.</div>`},
+
+{id:"v6",titulo:"6 · Fechamento — situação e providências",chaves:"fechamento situacao geral conforme ressalvas graves aguardando regularizacao observacoes providencias acoes pendencia",
+corpo:`<ul><li><b>Situação geral do posto</b> — o resumo da visita, escolha um:
+<ul><li><b>✅ Conforme — sem pendências</b>: tudo certo (é esta que alimenta o % de conformidade);</li>
+<li><b>⚠️ Conforme — com ressalvas</b>: funciona, mas com pontos a corrigir;</li>
+<li><b>🔴 Inconformidades graves</b>: problema sério que exige ação rápida;</li>
+<li><b>🔄 Aguardando regularização</b>: problema conhecido, esperando conserto/documento.</li></ul></li>
+<li><b>Observações gerais / ocorrências</b> — o que aconteceu na visita, em texto livre.</li>
+<li><b>Providências / ações determinadas</b> — o que precisa ser feito, por quem e até quando. <b>Se preencher este campo, nasce uma pendência aberta</b> que aparece no Painel e no Plano de ação até alguém resolver.</li></ul>
+<div class="ex">Exemplo de providência: <i>“Trocar lâmpada da garagem — zelador, até 26/12.”</i></div>
+<div class="dica">💡 Deixe “Providências” vazio quando não houver nada a cobrar — assim não cria pendência à toa.</div>`},
+
+{id:"v7",titulo:"7 · 📷 Fotos da situação",chaves:"fotos situacao camera galeria adicionar remover ampliar limite comprimir evidencia",
+corpo:`<p>Foto é a prova da situação encontrada. Use quando houver irregularidade, avaria ou algo que precise ser mostrado ao cliente/administração.</p>
+<ol><li>Toque no botão <b>＋ Adicionar foto</b>;</li>
+<li>Escolha <b>tirar foto na câmera</b> ou <b>pegar da galeria</b> (dá para selecionar várias de uma vez);</li>
+<li>As fotos aparecem em miniatura: <b>toque para ampliar</b> e no <b>×</b> para remover.</li></ol>
+<ul><li>Limite de <b>10 fotos por vistoria</b>.</li>
+<li>As fotos são <b>comprimidas automaticamente</b> antes de salvar, para não pesar no aparelho.</li>
+<li>Depois de salvar, elas aparecem no <b>card da vistoria</b> e na seção <b>📷 Fotos das vistorias</b> dos Relatórios (inclusive no PDF).</li></ul>`},
+
+{id:"pendencias",titulo:"⚠️ Pendências e plano de ação",chaves:"pendencias providencias resolver plano acao idade vencida acompanhamento assinatura",
+corpo:`<p>Pendência é toda <b>providência</b> registrada numa vistoria e ainda não resolvida. Ela aparece em dois lugares:</p>
+<ul><li>no <b>🏠 Painel</b>, em “Pendências / providências abertas”;</li>
+<li>nos <b>📊 Relatórios</b>, em “✅ Plano de ação”, ordenada da mais antiga para a mais nova, com a <b>idade em dias</b> (verde até 3 dias, amarelo até 7, vermelho acima de 7).</li></ul>
+<p>Quando o problema for resolvido, toque em <b>✔ Resolver</b>. O sistema grava <b>quem resolveu, data e hora</b> (assinatura) e a pendência sai das listas — mas continua registrada no card da vistoria.</p>
+<div class="dica">💡 O tempo entre registrar e resolver alimenta o indicador <b>tempo médio de resolução</b> dos Relatórios. Resolva no sistema assim que resolver no posto.</div>`},
+
+{id:"relatorios",titulo:"📊 Relatórios — filtros e exportações",chaves:"relatorios filtros periodo supervisor situacao ranking postos km total exportar excel csv pdf imprimir detalhamento apagar",
+corpo:`<h3>Filtros (valem para a tela inteira)</h3>
+<ul><li><b>Período</b> — todos, últimos 7, 30 ou 90 dias;</li>
+<li><b>Supervisor</b> — todos ou um específico;</li>
+<li><b>Situação</b> — todas, ✅ Conforme, ⚠️ Ressalvas ou 🔴 Grave.</li></ul>
+<p>Os cartões abaixo dos filtros mostram <b>vistorias no filtro</b>, <b>KM total</b> percorrido, <b>total de turnos</b> e <b>placas</b> diferentes já usadas.</p>
+<h3>Exportações</h3>
+<ul><li><b>📊 Vistorias Excel/CSV</b> — planilha das vistorias filtradas (data, posto, supervisor, colaborador, situação, ronda, nº de fotos, assinatura);</li>
+<li><b>🚗 Turnos/KM Excel/CSV</b> — planilha de todos os turnos com KM inicial, final e percorrido;</li>
+<li><b>📈 Indicadores Excel/CSV</b> — dentro do Resumo executivo: indicadores, top não conformidades, reincidências e plano de ação;</li>
+<li><b>📄 PDF (imprimir)</b> — abre a impressão do celular/computador com o relatório formatado e a logo PJ; escolha “Salvar como PDF” para gerar o arquivo.</li></ul>
+<h3>Ranking, fotos e detalhamento</h3>
+<ul><li><b>📍 Ranking de postos visitados</b> — quais postos receberam mais visitas no filtro, com barra comparativa;</li>
+<li><b>📷 Fotos das vistorias</b> — galeria das fotos do período, agrupadas por posto e data;</li>
+<li><b>📋 Detalhamento</b> — lista das vistorias; toque numa linha para ver o card completo (checklists, fotos, observações, assinatura). Só o <b>administrador</b> pode excluir uma vistoria ou apagar todas.</li></ul>`},
+
+{id:"indicadores",titulo:"🎯 Indicadores — o que cada número significa",chaves:"indicadores resumo executivo semaforo conformidade cobertura postos tempo medio resolucao comparativo evolucao semanas cobertura horario madrugada top nao conformidades reincidencia",
+corpo:`<h3>🧭 Resumo executivo</h3>
+<p>Texto pronto com o retrato do período filtrado e um <b>semáforo</b>: 🟢 conformidade de 90% ou mais · 🟡 entre 70% e 89% · 🔴 abaixo de 70%. Ele aponta o principal desvio, pendências antigas e reincidências. Sai também no PDF.</p>
+<h3>🎯 Indicadores do período</h3>
+<ul><li><b>Conformidade %</b> — vistorias “✅ Conforme — sem pendências” ÷ total de vistorias do filtro;</li>
+<li><b>Cobertura de postos %</b> — postos visitados ÷ postos cadastrados. Ex.: <i>8/10 = 80%</i> (2 postos sem visita no período);</li>
+<li><b>Tempo médio de resolução (dias)</b> — média de dias entre registrar a providência e resolver;</li>
+<li><b>Pendências abertas</b> — quantas estão esperando, com destaque para as de <b>mais de 7 dias</b>;</li>
+<li><b>Itens não conformes</b> — total de itens marcados Irregular, Atenção ou Inoperante (+ ronda não realizada);</li>
+<li><b>Reincidências</b> — mesmo item problemático no mesmo posto, 2 vezes ou mais.</li></ul>
+<p>As setinhas <b>▲▼ vs anterior</b> comparam com o período anterior de mesmo tamanho (ex.: últimos 30 dias × 30 dias anteriores). Verde é melhora, vermelho é piora. “Sem base anterior” quer dizer que não havia vistoria no período passado.</p>
+<h3>📈 Evolução e cobertura por horário</h3>
+<ul><li><b>Evolução da conformidade</b> — barra de cada uma das últimas 6 semanas, para ver se a operação está melhorando ou piorando;</li>
+<li><b>Cobertura por horário</b> — quantas vistorias foram de dia, à noite, de madrugada e no fim de semana. Se nunca houver vistoria de madrugada, o sistema avisa.</li></ul>
+<h3>🔎 Top não conformidades e reincidências</h3>
+<ul><li><b>Top não conformidades</b> — os itens que mais deram problema, com quantos postos foram afetados. É onde atacar primeiro;</li>
+<li><b>Reincidências</b> — o mesmo problema voltando no mesmo posto, com a data da última vez. Prioridade do plano de ação.</li></ul>
+<div class="dica">💡 Todos os números vêm só dos registros salvos — nada é estimado. Vistoria bem preenchida = indicador confiável.</div>`},
+
+{id:"cadastros",titulo:"⚙️ Cadastros — as listas do formulário",chaves:"cadastros colaboradores postos funcoes veiculos placas tipos vtr adicionar remover lista suspensa mais",
+corpo:`<p>Em <b>☰ → ⚙️ Cadastros</b> ficam as listas que alimentam os menus suspensos do formulário:</p>
+<ul><li><b>🧑‍💼 Colaboradores</b> — funcionários dos postos;</li>
+<li><b>📍 Postos</b> — locais vistoriados (também define a cobertura de postos do relatório);</li>
+<li><b>🏷️ Funções</b> — Porteiro, Vigia, Zelador…;</li>
+<li><b>🚗 Veículos / Placas</b> — placas das VTRs e motos de ronda;</li>
+<li><b>🏷️ Tipos VTR</b> — Carro, Moto, Van…</li></ul>
+<p>Para adicionar: escolha a aba, digite no campo e toque <b>＋ Adicionar</b>. Item repetido é bloqueado. Só o <b>administrador</b> pode remover um item (botão 🗑️) — remover da lista não apaga vistorias antigas.</p>
+<div class="dica">💡 Também dá para cadastrar na hora, pelo botão <b>＋</b> ao lado de qualquer lista suspensa do formulário, sem sair da vistoria. Supervisores não ficam aqui: são gerenciados em ☰ Usuários.</div>`},
+
+{id:"usuarios",titulo:"👤 Usuários e permissões",chaves:"usuarios administrador supervisor perfil turno assinatura login senha ativo inativo editar permissoes",
+corpo:`<p>Em <b>☰ → 👤 Usuários</b> (só o administrador enxerga a gestão):</p>
+<ul><li><b>＋ Novo usuário</b> — nome, login simples (ex.: <i>carlos</i>), senha (mín. 4), perfil e turno/cargo;</li>
+<li><b>✏️ Editar</b> — trocar nome, turno/cargo, senha (deixe vazio para manter) e ativar/desativar;</li>
+<li><b>Perfil Administrador</b> — pode tudo: gerenciar usuários, excluir vistorias, apagar todas, remover itens de cadastro;</li>
+<li><b>Perfil Supervisor</b> — opera o dia a dia: turnos, vistorias, pendências, relatórios, cadastros e backup. Não gerencia usuários nem exclui vistorias;</li>
+<li><b>Turno / cargo na assinatura</b> — Supervisor Diurno, Noturno ou 12x36: é o texto que aparece junto do nome em cada assinatura;</li>
+<li><b>Ativo</b> — desmarque para bloquear o acesso de quem saiu da equipe, sem apagar o histórico dele.</li></ul>
+<div class="dica">💡 Por segurança, você não consegue rebaixar nem desativar o seu próprio usuário administrador — assim ninguém fica trancado para fora do sistema.</div>`},
+
+{id:"config",titulo:"🛠️ Configuração, backup e demonstração",chaves:"configuracao backup exportar restaurar json demonstracao dados ficticios remover tema dia noite automatico aparelho celular",
+corpo:`<p>Em <b>☰ → 🛠️ Configuração e backup</b>:</p>
+<h3>💾 Backup</h3>
+<ul><li><b>⬇️ Exportar backup (JSON)</b> — baixa um arquivo com <b>todos</b> os dados (usuários, cadastros, turnos e vistorias). Guarde em lugar seguro;</li>
+<li><b>⬆️ Restaurar</b> — escolhe um arquivo de backup e substitui os dados atuais (pede confirmação e confere o arquivo antes). Depois de restaurar, é preciso entrar de novo.</li></ul>
+<div class="dica">⚠️ Os dados ficam salvos <b>neste aparelho/navegador</b>. Faça backup antes de trocar de celular, limpar o navegador ou formatar. Sem backup, não há como recuperar.</div>
+<h3>🧪 Demonstração</h3>
+<p><b>Carregar demonstração</b> cria supervisor, colaboradores, turno e vistoria <b>fictícios</b> para testar o sistema sem misturar com dados reais. <b>Remover demonstração</b> apaga só esses itens de teste.</p>
+<h3>Tema</h3>
+<p>Em Configuração escolha <b>☀️ Dia</b>, <b>🌙 Noite</b> ou <b>📱 Automático</b> (segue o celular). O botão 🌙 no topo alterna rápido entre dia e noite, e a escolha fica salva no aparelho.</p>`},
+
+{id:"busca-resumo",titulo:"🔍 Busca rápida e 💬 resumo do WhatsApp",chaves:"busca rapida posto supervisor colaborador placa resumo dia whatsapp copiar colar",
+corpo:`<h3>🔍 Buscar (botão amarelo no topo)</h3>
+<p>Digite <b>posto, supervisor, colaborador ou placa</b> — pode ser sem hífen e sem acento (ex.: <i>abc1d23</i> encontra ABC-1D23). Mostra turnos ativos e vistorias que combinam; toque numa vistoria para abrir o card completo.</p>
+<h3>💬 Copiar resumo do dia (WhatsApp)</h3>
+<p>Nos 📊 Relatórios, embaixo do Ranking de postos, o botão copia um texto pronto com vistorias de hoje, turnos ativos, inconformidades graves, pendências abertas e postos visitados. É só <b>colar no WhatsApp</b> e enviar para a chefia/cliente.</p>`},
+
+{id:"problemas",titulo:"🆘 Problemas comuns",chaves:"problemas erro bloqueado nao salva esqueci senha dados sumiram foto nao carrega turno duplicado km menor",
+corpo:`<ul>
+<li><b>“Formulário bloqueado” na Vistoria</b> — não há turno ativo. Abra um turno em 👥 Turnos.</li>
+<li><b>“Já tem um turno ativo”</b> — aquele supervisor já está em serviço. Encerre o turno anterior antes de abrir outro.</li>
+<li><b>Não salvou a vistoria</b> — confira a seção 1: posto e colaborador são obrigatórios. O aviso aparece em vermelho no fim do formulário.</li>
+<li><b>“KM final menor que o inicial”</b> — erro de digitação no hodômetro. Confira o painel da VTR e corrija.</li>
+<li><b>Esqueci a senha</b> — o administrador redefine em ☰ Usuários → ✏️ Editar → Nova senha. Se for a senha do único administrador, restaure um backup ou recomece o cadastro neste aparelho.</li>
+<li><b>Dados “sumiram”</b> — provavelmente você abriu o sistema em outro navegador/aparelho ou limpou os dados do navegador. Restaure o último backup em ☰ Configuração.</li>
+<li><b>Foto não anexou</b> — confira o limite de 10 fotos por vistoria e tente de novo; fotos muito grandes são reduzidas automaticamente.</li>
+<li><b>Versão antiga na tela</b> — feche e reabra a página (ou recarregue) depois de subir um arquivo novo; confira a versão no topo, ao lado do seu nome.</li></ul>
+<div class="dica">💡 Na dúvida, o caminho seguro é: <b>backup em dia</b> + cada supervisor com o <b>próprio login</b> + vistoria preenchida <b>no posto</b>, com foto quando houver problema.</div>`}
+];
+function secaoAjuda(s,aberta){
+ return`<div class="card secao ajuda ${aberta?"aberta":""}">
+  <button type="button" class="secao-cab" aria-expanded="${aberta}" onclick="alternarAjuda('${s.id}')">
+   <span class="tit">${s.titulo}</span><span class="seta">▾</span></button>
+  ${aberta?`<div class="secao-corpo">${s.corpo}</div>`:""}</div>`;
+}
+function listaAjuda(){
+ const q=norm(ajudaBusca);
+ const achadas=AJUDA_SECOES.filter(s=>!q||norm(s.titulo+" "+s.chaves+" "+s.corpo.replace(/<[^>]+>/g," ")).includes(q));
+ if(!achadas.length)return`<div class="card"><p class="mut">Nada encontrado para “${esc(ajudaBusca)}”. Tente outra palavra, como <b>turno</b>, <b>foto</b> ou <b>backup</b>.</p></div>`;
+ return achadas.map(s=>secaoAjuda(s,q?true:!!ajudaAbertas[s.id])).join("");
+}
+function telaAjuda(){
+ return`<div class="card"><h2>❓ Ajuda — como funciona o PJ Supervisão</h2>
+ <p class="mut" style="margin:4px 0">Manual rápido do sistema: toque num tópico para abrir a explicação de cada tela e de cada campo.</p>
+ <label>Buscar na ajuda</label>
+ <div class="row"><input id="ajuda_q" placeholder="Ex.: KM, foto, pendência, backup..." value="${esc(ajudaBusca)}" oninput="buscarAjuda(this.value)">
+ ${ajudaBusca?`<button class="btn ghost fix" onclick="buscarAjuda('');render()">Limpar</button>`:""}</div>
+ <p class="mut small" id="ajuda_cont">${ajudaBusca?"Mostrando tópicos que combinam com a busca — já abertos.":"Comece por “Primeiros passos” se é sua primeira vez."}</p></div>
+ <div id="ajudaLista">${listaAjuda()}</div>`;
+}
+function alternarAjuda(id){
+ ajudaAbertas[id]=!ajudaAbertas[id];
+ const el=$("ajudaLista");if(el)el.innerHTML=listaAjuda();else render();
+}
+function buscarAjuda(q){
+ ajudaBusca=q;
+ const el=$("ajudaLista");if(el)el.innerHTML=listaAjuda();
+ const c=$("ajuda_cont");if(c)c.textContent=q?"Mostrando tópicos que combinam com a busca — já abertos.":"Comece por “Primeiros passos” se é sua primeira vez.";
+}
+
 render();
 </script>
 </body>
