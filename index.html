@@ -55,6 +55,22 @@ summary{font-weight:900;cursor:pointer}
 .loginbox{background:var(--card);border-radius:26px;padding:26px;width:min(430px,100%);box-shadow:0 24px 60px rgba(0,0,0,.35)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;background:#0a2a5e;color:#fff;padding:13px 19px;border-radius:999px;font-weight:800;z-index:90;display:none;max-width:92vw;text-align:center;box-shadow:var(--shadow)}
 img.foto{max-width:100%;border-radius:14px;margin-top:8px}
+.secao{padding:0;overflow:hidden}
+.secao-cab{width:100%;display:flex;align-items:center;gap:10px;background:none;border:0;color:var(--txt);padding:17px 18px;text-align:left;font-weight:900;font-size:1rem}
+.secao-cab .tit{flex:1}.secao-cab .seta{font-size:1.05rem;color:var(--navy2);transition:transform .2s}
+.secao.aberta .secao-cab .seta{transform:rotate(180deg)}
+.secao-corpo{padding:2px 18px 18px;border-top:1px solid var(--line)}
+.prog{font-size:.72rem;font-weight:900;border-radius:999px;padding:4px 9px;background:var(--line);color:var(--mut);white-space:nowrap}
+.prog.ok{background:var(--ok);color:#fff}.prog.parcial{background:var(--warn);color:#fff}
+.fotos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin-top:10px}
+.foto-thumb{position:relative;border-radius:14px;overflow:hidden;border:1.5px solid var(--line);aspect-ratio:1;background:var(--bg)}
+.foto-thumb img{width:100%;height:100%;object-fit:cover;display:block;cursor:pointer}
+.foto-thumb .remover{position:absolute;top:5px;right:5px;width:30px;height:30px;border-radius:999px;border:0;background:rgba(185,28,28,.92);color:#fff;font-weight:900;font-size:1rem;line-height:1;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+.foto-mais{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:104px;border:2.5px dashed var(--navy2);border-radius:14px;background:rgba(21,80,184,.07);color:var(--navy2);font-weight:900;cursor:pointer;text-align:center;padding:10px;margin:0}
+.foto-mais .mais{font-size:2.2rem;line-height:1;color:var(--yel);-webkit-text-stroke:1.5px var(--navy)}
+.foto-mais small{color:var(--mut);font-weight:700}
+.foto-legenda{font-size:.74rem;color:var(--mut);margin-top:4px}
+@media print{.fotos-grid{grid-template-columns:repeat(3,1fr)}.foto-thumb{break-inside:avoid}}
 @media(min-width:900px){main{padding:20px}.card{padding:22px}}
 @media(max-width:560px){.kv{grid-template-columns:116px 1fr}th,td{padding:8px 5px}.checkitem{flex-direction:column;align-items:flex-start}.searchbtn{padding:10px 12px}}
 @media print{.top,.nav,.no-print{display:none!important}main{max-width:none}.card{box-shadow:none}body{background:#fff}
@@ -70,7 +86,7 @@ img.foto{max-width:100%;border-radius:14px;margin-top:8px}
 
 <script>
 "use strict";
-const VERSAO="v1.0.1";
+const VERSAO="v1.1.0";
 const LS_KEY="pj_supervisao_v1", LS_TEMA="pj_supervisao_tema_v1", LS_SESSAO="pj_supervisao_sessao_v1";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -101,7 +117,8 @@ function estadoPadrao(){return{usuarios:[],listas:JSON.parse(JSON.stringify(LIST
 let DB=carregar();
 let sessao=localStorage.getItem(LS_SESSAO)||"";
 let tela="painel", cadAba="colaboradores";
-let vist={checks:{},areas:{},fotos:{}};
+function vistNovo(){return{checks:{},areas:{},fotos:{},fotosSituacao:[],abertas:{identificacao:true},form:{}}}
+let vist=vistNovo();
 let filtros={periodo:"todos",supervisor:"",situacao:""};
 
 function carregar(){try{const d=JSON.parse(localStorage.getItem(LS_KEY));if(d&&d.listas)return Object.assign(estadoPadrao(),d)}catch(e){}return estadoPadrao()}
@@ -300,6 +317,54 @@ function marcarCheck(grupo,item,valor){
 }
 const OP_OK=[{v:"ok",t:"OK",c:"ok"},{v:"irregular",t:"Irregular",c:"bad"},{v:"na",t:"N/A",c:"mut"}];
 const OP_EQUIP=[{v:"ok",t:"OK",c:"ok"},{v:"atencao",t:"Atenção",c:"warn"},{v:"inoperante",t:"Inoperante",c:"bad"},{v:"na",t:"N/A",c:"mut"}];
+function contarChecks(grupos){let feitos=0,total=0;grupos.forEach(([g,itens])=>{total+=itens.length;feitos+=itens.filter(i=>(vist.checks[g]||{})[i]).length});return[feitos,total]}
+function seloProg(feitos,total,rotulo){const cls=total&&feitos>=total?"ok":feitos>0?"parcial":"";return`<span class="prog ${cls}">${feitos>=total&&total?"✓ ":""}${rotulo||(feitos+"/"+total)}</span>`}
+function secaoVistoria(id,titulo,selo,corpo){
+ const aberta=!!(vist.abertas&&vist.abertas[id]);
+ return`<div class="card secao ${aberta?"aberta":""}">
+  <button type="button" class="secao-cab" aria-expanded="${aberta}" onclick="alternarSecao('${id}')">
+   <span class="tit">${titulo}</span>${selo||""}<span class="seta">▾</span></button>
+  ${aberta?`<div class="secao-corpo">${corpo}</div>`:""}</div>`;
+}
+function alternarSecao(id){
+ coletarFormVistoria();
+ vist.abertas=vist.abertas||{};vist.abertas[id]=!vist.abertas[id];render();
+}
+function campoFotosSituacao(){
+ const fotos=vist.fotosSituacao||[];
+ return`<label>📷 Fotos da situação <span class="mut">(quando necessário)</span></label>
+ <div class="fotos-grid">
+  ${fotos.map((src,i)=>`<div class="foto-thumb"><img src="${src}" alt="Foto da situação ${i+1}" onclick="abrirFotoAtual(${i})">
+   <button type="button" class="remover" title="Remover foto" onclick="removerFotoSituacao(${i})">×</button></div>`).join("")}
+  <label class="foto-mais"><span class="mais">＋</span>Adicionar foto<small>câmera ou galeria</small>
+   <input type="file" accept="image/*" multiple hidden onchange="adicionarFotosSituacao(this)"></label>
+ </div>
+ <p class="mut small">${fotos.length?fotos.length+" foto(s) anexada(s) · toque na foto para ampliar · × remove":"Nenhuma foto anexada. Toque no ＋ para tirar ou escolher da galeria."}</p>`;
+}
+function fotosDaVistoria(v){
+ const lista=(v.fotosSituacao||[]).map((src,i)=>({src,legenda:"Foto da situação "+(i+1)}));
+ AREAS.forEach(a=>{const src=(v.fotos||{})[a.id];if(src)lista.push({src,legenda:a.nome.replace(/^\S+\s/,"")})});
+ return lista;
+}
+function galeriaFotos(v,comLegenda){
+ const lista=fotosDaVistoria(v);if(!lista.length)return"";
+ return`<div class="fotos-grid">${lista.map((f,i)=>`<div><div class="foto-thumb">
+  <img src="${f.src}" alt="${esc(f.legenda)}" onclick="abrirFotoVistoria('${v.id}',${i})"></div>
+  ${comLegenda?`<div class="foto-legenda">${esc(f.legenda)}</div>`:""}</div>`).join("")}</div>`;
+}
+function abrirFotoAtual(i){
+ const src=(vist.fotosSituacao||[])[i];if(!src)return;
+ abrirModal(`<h2>📷 Foto da situação ${i+1}</h2><img class="foto" src="${src}" style="width:100%">
+ <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="fecharModal()">Fechar</button>
+ <button class="btn bad" onclick="removerFotoSituacao(${i});fecharModal()">🗑️ Remover</button></div>`);
+}
+function abrirFotoVistoria(id,i){
+ const v=DB.vistorias.find(x=>x.id===id);if(!v)return;const f=fotosDaVistoria(v)[i];if(!f)return;
+ abrirModal(`<h2>📷 ${esc(f.legenda)}</h2><p class="mut small">${esc(v.posto)} · ${fmtData(v.data)} ${esc(v.hora)}</p>
+ <img class="foto" src="${f.src}" style="width:100%">
+ <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="detalheVistoria('${v.id}')">‹ Voltar à vistoria</button>
+ <button class="btn ghost" onclick="fecharModal()">Fechar</button></div>`);
+}
 function telaVistoria(){
  const ativos=DB.turnos.filter(t=>t.status==="ativo");
  if(!ativos.length)return`<div class="card" style="text-align:center;padding:30px">
@@ -307,7 +372,13 @@ function telaVistoria(){
   <button class="btn ok" onclick="ir('turnos')">👥 Ir para Turnos</button></div>`;
  const f=vist.form||{};
  const val=(id,padrao)=>esc(f[id]??padrao??"");
- return`<div class="card"><h2>1 · Identificação do posto</h2>
+ const [pFeitos,pTotal]=contarChecks([["uniforme",UNIFORME],["equipamentos",EQUIP]]);
+ const [rFeitos,rTotal]=contarChecks([["ronda",PONTOS_RONDA]]);
+ const [aFeitos,aTotal]=contarChecks(AREAS.map(a=>["area_"+a.id,a.itens]));
+ const idFeitos=(f.posto?1:0)+(f.colaborador?1:0);
+ const nFotos=(vist.fotosSituacao||[]).length;
+ return`<p class="mut small" style="margin:2px 4px 12px">Toque numa seção para abrir os campos. O selo mostra o que já foi preenchido.</p>
+ ${secaoVistoria("identificacao","1 · Identificação do posto",seloProg(idFeitos,2),`
   <label>Turno ativo</label><select id="v_turno">${ativos.map(t=>`<option value="${t.id}" ${f.turnoId===t.id?"selected":""}>${esc(t.supervisor)} · ${esc(t.placa||"sem VTR")} · desde ${esc(t.horaIni)}</option>`).join("")}</select>
   ${campoLista("Posto / Local","v_posto","postos",f.posto)}
   ${campoLista("Colaborador vistoriado","v_colab","colaboradores",f.colaborador)}
@@ -318,14 +389,12 @@ function telaVistoria(){
   ${f.temSegundo?campoLista("2º colaborador","v_colab2","colaboradores",f.colaborador2)+campoLista("Função do 2º","v_funcao2","funcoes",f.funcao2):""}
   <div class="grid"><div><label>Data da visita</label><input type="date" id="v_data" value="${val("data",hoje())}"></div>
   <div><label>Horário</label><input type="time" id="v_hora" value="${val("hora",agoraHora())}"></div>
-  <div><label>Turno do posto</label><select id="v_turnoPosto">${["Diurno (06h–18h)","Noturno (18h–06h)","12x36 Dia","12x36 Noite"].map(o=>`<option ${f.turnoPosto===o?"selected":""}>${o}</option>`).join("")}</select></div></div>
- </div>
- <div class="card"><h2>2 · Portaria — uniforme e equipamentos</h2>
+  <div><label>Turno do posto</label><select id="v_turnoPosto">${["Diurno (06h–18h)","Noturno (18h–06h)","12x36 Dia","12x36 Noite"].map(o=>`<option ${f.turnoPosto===o?"selected":""}>${o}</option>`).join("")}</select></div></div>`)}
+ ${secaoVistoria("portaria","2 · Portaria — uniforme e equipamentos",seloProg(pFeitos,pTotal),`
   <h3>👕 Uniforme do colaborador</h3>${UNIFORME.map(i=>segCheck("uniforme",i,OP_OK)).join("")}
   <details><summary class="mut small">Observação do uniforme (opcional)</summary><textarea id="v_obsUniforme" rows="2">${val("obsUniforme")}</textarea></details>
-  <h3>📡 Equipamentos eletrônicos</h3>${EQUIP.map(i=>segCheck("equipamentos",i,OP_EQUIP)).join("")}
- </div>
- <div class="card"><h2>3 · Ronda</h2>
+  <h3>📡 Equipamentos eletrônicos</h3>${EQUIP.map(i=>segCheck("equipamentos",i,OP_EQUIP)).join("")}`)}
+ ${secaoVistoria("ronda","3 · Ronda",seloProg(rFeitos,rTotal),`
   <label>Tem vigia de plantão (rondante)?</label>
   <div class="seg"><button type="button" class="${f.temVigia?"sel-ok":""}" onclick="vistForm('temVigia',true)">Sim</button>
   <button type="button" class="${f.temVigia===false?"sel-mut":""}" onclick="vistForm('temVigia',false)">Não</button></div>
@@ -335,72 +404,91 @@ function telaVistoria(){
   <label>Status da ronda</label><select id="v_rondaStatus" onchange="vistForm('rondaStatus',this.value)">${["✅ Sim — Conforme","⚠️ Sim — Com ressalvas","🔴 Não realizada","— Não aplicável"].map(o=>`<option ${f.rondaStatus===o?"selected":""}>${o}</option>`).join("")}</select>
   ${(f.rondaStatus||"").startsWith("✅")||(f.rondaStatus||"").startsWith("⚠️")||!f.rondaStatus?`<label>Frequência</label><select id="v_rondaFreq">${["A cada 30 min","A cada 1 hora","A cada 2 horas","Conforme escala","Esporádica"].map(o=>`<option ${f.rondaFreq===o?"selected":""}>${o}</option>`).join("")}</select>
   <h3>Pontos de verificação</h3>${PONTOS_RONDA.map(i=>segCheck("ronda",i,[{v:"ok",t:"OK",c:"ok"},{v:"irregular",t:"Irregular",c:"bad"}])).join("")}
-  <label>Ocorrências / observações da ronda</label><textarea id="v_obsRonda" rows="2">${val("obsRonda")}</textarea>`:""}
- </div>
- <div class="card"><h2>4 · Viatura fixa do posto</h2>
+  <label>Ocorrências / observações da ronda</label><textarea id="v_obsRonda" rows="2">${val("obsRonda")}</textarea>`:""}`)}
+ ${secaoVistoria("viatura","4 · Viatura fixa do posto",seloProg(f.temViatura===undefined?0:1,1,f.temViatura===undefined?"0/1":f.temViatura?"Sim":"Não"),`
   <label>Tem viatura fixa neste posto? <span class="mut">(não é a VTR do supervisor)</span></label>
   <div class="seg"><button type="button" class="${f.temViatura?"sel-ok":""}" onclick="vistForm('temViatura',true)">Sim</button>
   <button type="button" class="${f.temViatura===false?"sel-mut":""}" onclick="vistForm('temViatura',false)">Não</button></div>
   ${f.temViatura?campoLista("Tipo da viatura fixa","v_viaturaTipo","tiposVtr",f.viaturaTipo)+`
    <label>Estado geral</label><div class="seg">${[["ok","OK","sel-ok"],["atencao","Atenção","sel-warn"],["problema","Com problemas","sel-bad"]].map(([v,t,c])=>`<button type="button" class="${f.viaturaEstado===v?c:""}" onclick="vistForm('viaturaEstado','${v}')">${t}</button>`).join("")}</div>
    <details><summary class="mut small">Observação da viatura fixa (opcional)</summary><textarea id="v_obsViatura" rows="2">${val("obsViatura")}</textarea></details>`
-  :`<p class="mut small">ℹ️ Posto sem viatura — campos não aplicáveis.</p>`}
- </div>
- <div class="card"><h2>5 · Áreas comuns</h2>
+  :`<p class="mut small">ℹ️ Posto sem viatura — campos não aplicáveis.</p>`}`)}
+ ${secaoVistoria("areas","5 · Áreas comuns",seloProg(aFeitos,aTotal),`
   ${AREAS.map(a=>`<details><summary>${a.nome}</summary>
     ${a.itens.map(i=>segCheck("area_"+a.id,i,OP_OK)).join("")}
     <label>Observações</label><textarea id="v_obs_${a.id}" rows="2">${esc((vist.areas[a.id]||{}).obs||"")}</textarea>
-    <label>📷 Foto do local</label><input type="file" accept="image/*" capture="environment" onchange="fotoArea('${a.id}',this)">
-    ${vist.fotos[a.id]?`<img class="foto" src="${vist.fotos[a.id]}">`:""}
    </details>`).join("")}
   <details><summary>📍 Outro local / área específica</summary>
    <label>Nome do local</label><input id="v_outroLocal" value="${val("outroLocal")}" placeholder="Ex.: Salão de Festas, Playground, Cobertura...">
    <label>Observações</label><textarea id="v_obsOutro" rows="2">${val("obsOutro")}</textarea></details>
- </div>
- <div class="card"><h2>6 · Fechamento</h2>
+  <p class="mut small">📷 Foto de alguma área ou situação? Anexe na seção 7 · Fotos da situação, no botão ＋.</p>`)}
+ ${secaoVistoria("fechamento","6 · Fechamento",seloProg(f.situacao?1:0,1,f.situacao?"✓":"—"),`
   <label>Situação geral do posto</label><select id="v_situacao">${SITUACOES.map(o=>`<option ${f.situacao===o?"selected":""}>${o}</option>`).join("")}</select>
   <label>Observações gerais / ocorrências</label><textarea id="v_obsGerais" rows="3">${val("obsGerais")}</textarea>
-  <label>Providências / ações determinadas</label><textarea id="v_providencias" rows="2" placeholder="Ações a serem tomadas, prazos, responsáveis...">${val("providencias")}</textarea>
-  <p class="err" id="v_err"></p>
+  <label>Providências / ações determinadas</label><textarea id="v_providencias" rows="2" placeholder="Ações a serem tomadas, prazos, responsáveis...">${val("providencias")}</textarea>`)}
+ ${secaoVistoria("fotos","7 · 📷 Fotos da situação",seloProg(nFotos?1:0,1,nFotos?"📷 "+nFotos:"📷 0"),campoFotosSituacao())}
+ <div class="card"><p class="err" id="v_err"></p>
   <div class="row"><button class="btn ghost fix" onclick="limparVistoria()">🗑️ Limpar</button>
   <button class="btn ok" onclick="salvarVistoria()">💾 Salvar vistoria</button></div></div>`;
 }
 function coletarFormVistoria(){
- const g=id=>{const e=$(id);return e?e.value:""};
- if(!$("v_turno"))return;
- vist.form={turnoId:g("v_turno"),posto:g("v_posto"),colaborador:g("v_colab"),funcao:g("v_funcao"),
-  colaborador2:g("v_colab2"),funcao2:g("v_funcao2"),data:g("v_data"),hora:g("v_hora"),turnoPosto:g("v_turnoPosto"),
-  obsUniforme:g("v_obsUniforme"),vigia:g("v_vigia"),placaMoto:g("v_placaMoto"),rondaStatus:g("v_rondaStatus")||(vist.form||{}).rondaStatus||"",
-  rondaFreq:g("v_rondaFreq")||(vist.form||{}).rondaFreq||"",obsRonda:g("v_obsRonda"),viaturaTipo:g("v_viaturaTipo"),obsViatura:g("v_obsViatura"),
-  outroLocal:g("v_outroLocal"),obsOutro:g("v_obsOutro"),situacao:g("v_situacao"),obsGerais:g("v_obsGerais"),providencias:g("v_providencias"),
-  temSegundo:(vist.form||{}).temSegundo,temVigia:(vist.form||{}).temVigia,temViatura:(vist.form||{}).temViatura,viaturaEstado:(vist.form||{}).viaturaEstado};
- AREAS.forEach(a=>{vist.areas[a.id]=vist.areas[a.id]||{};vist.areas[a.id].obs=g("v_obs_"+a.id)});
+ const ant=vist.form||{};
+ const g=(id,campo)=>{const e=$(id);return e?e.value:(ant[campo]??"")};
+ if(!$("v_turno")&&!ant.turnoId)return;
+ vist.form={turnoId:g("v_turno","turnoId"),posto:g("v_posto","posto"),colaborador:g("v_colab","colaborador"),funcao:g("v_funcao","funcao"),
+  colaborador2:g("v_colab2","colaborador2"),funcao2:g("v_funcao2","funcao2"),data:g("v_data","data"),hora:g("v_hora","hora"),turnoPosto:g("v_turnoPosto","turnoPosto"),
+  obsUniforme:g("v_obsUniforme","obsUniforme"),vigia:g("v_vigia","vigia"),placaMoto:g("v_placaMoto","placaMoto"),rondaStatus:g("v_rondaStatus","rondaStatus"),
+  rondaFreq:g("v_rondaFreq","rondaFreq"),obsRonda:g("v_obsRonda","obsRonda"),viaturaTipo:g("v_viaturaTipo","viaturaTipo"),obsViatura:g("v_obsViatura","obsViatura"),
+  outroLocal:g("v_outroLocal","outroLocal"),obsOutro:g("v_obsOutro","obsOutro"),situacao:g("v_situacao","situacao"),obsGerais:g("v_obsGerais","obsGerais"),providencias:g("v_providencias","providencias"),
+  temSegundo:ant.temSegundo,temVigia:ant.temVigia,temViatura:ant.temViatura,viaturaEstado:ant.viaturaEstado};
+ AREAS.forEach(a=>{vist.areas[a.id]=vist.areas[a.id]||{};const e=$("v_obs_"+a.id);if(e)vist.areas[a.id].obs=e.value});
 }
 function vistForm(campo,valor){coletarFormVistoria();vist.form[campo]=valor;render()}
 function statusArea(id){const itens=Object.values(vist.checks["area_"+id]||{}).filter(Boolean);
  return itens.includes("irregular")?"irregular":itens.length?"conforme":""}
-function fotoArea(id,input){
- const arq=input.files[0];if(!arq)return;coletarFormVistoria();
- const img=new Image();img.onload=()=>{const c=document.createElement("canvas");const esc2=Math.min(1,900/img.width);
-  c.width=img.width*esc2;c.height=img.height*esc2;c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-  vist.fotos[id]=c.toDataURL("image/jpeg",.72);render()};
- img.src=URL.createObjectURL(arq);
+function comprimirFoto(arq){
+ return new Promise((resolve,reject)=>{
+  const img=new Image();
+  img.onload=()=>{try{const c=document.createElement("canvas");const escala=Math.min(1,1100/Math.max(img.width,img.height));
+   c.width=Math.round(img.width*escala);c.height=Math.round(img.height*escala);
+   c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+   URL.revokeObjectURL(img.src);resolve(c.toDataURL("image/jpeg",.72))}catch(e){reject(e)}};
+  img.onerror=reject;img.src=URL.createObjectURL(arq);
+ });
 }
-function limparVistoria(){if(!confirm("Limpar o formulário da vistoria?"))return;vist={checks:{},areas:{},fotos:{}};render()}
+async function adicionarFotosSituacao(input){
+ const arquivos=[...(input.files||[])];if(!arquivos.length)return;
+ coletarFormVistoria();vist.fotosSituacao=vist.fotosSituacao||[];
+ const vagas=Math.max(0,10-vist.fotosSituacao.length);
+ if(!vagas){toast("Limite de 10 fotos por vistoria");input.value="";return}
+ let ok=0;
+ for(const arq of arquivos.slice(0,vagas)){
+  try{vist.fotosSituacao.push(await comprimirFoto(arq));ok++}catch(e){}
+ }
+ if(arquivos.length>vagas)toast("Só cabem mais "+vagas+" foto(s) — limite de 10 por vistoria");
+ else toast(ok?("📷 "+ok+" foto(s) anexada(s)"):"Não consegui ler a foto");
+ vist.abertas=vist.abertas||{};vist.abertas.fotos=true;
+ render();
+}
+function removerFotoSituacao(i){
+ coletarFormVistoria();
+ (vist.fotosSituacao||[]).splice(i,1);render();toast("Foto removida");
+}
+function limparVistoria(){if(!confirm("Limpar o formulário da vistoria?"))return;vist=vistNovo();render()}
 function salvarVistoria(){
  coletarFormVistoria();const f=vist.form;
  const turno=DB.turnos.find(t=>t.id===f.turnoId);
  if(!turno){$("v_err").textContent="Selecione um turno ativo.";return}
- if(!f.posto||!f.colaborador){$("v_err").textContent="Selecione o posto e o colaborador vistoriado.";return}
+ if(!f.posto||!f.colaborador){vist.abertas=vist.abertas||{};vist.abertas.identificacao=true;render();$("v_err").textContent="Selecione o posto e o colaborador vistoriado (seção 1).";return}
  const v={id:uid(),turnoId:turno.id,supervisor:turno.supervisor,placa:turno.placa,tipoVtr:turno.tipoVtr,
   posto:f.posto,colaborador:f.colaborador,funcao:f.funcao,colaborador2:f.temSegundo?f.colaborador2:"",funcao2:f.temSegundo?f.funcao2:"",
-  data:f.data||hoje(),hora:f.hora||agoraHora(),turnoPosto:f.turnoPosto,checks:JSON.parse(JSON.stringify(vist.checks)),
-  areas:Object.fromEntries(AREAS.map(a=>[a.id,{...(vist.areas[a.id]||{}),status:statusArea(a.id)||(vist.areas[a.id]||{}).status||""}])),fotos:vist.fotos,obsUniforme:f.obsUniforme,
-  vigia:f.temVigia?f.vigia:"",placaMoto:f.temVigia?f.placaMoto:"",rondaStatus:f.rondaStatus,rondaFreq:f.rondaFreq,obsRonda:f.obsRonda,
+  data:f.data||hoje(),hora:f.hora||agoraHora(),turnoPosto:f.turnoPosto||"Diurno (06h–18h)",checks:JSON.parse(JSON.stringify(vist.checks)),
+  areas:Object.fromEntries(AREAS.map(a=>[a.id,{...(vist.areas[a.id]||{}),status:statusArea(a.id)||(vist.areas[a.id]||{}).status||""}])),fotos:vist.fotos,fotosSituacao:[...(vist.fotosSituacao||[])],obsUniforme:f.obsUniforme,
+  vigia:f.temVigia?f.vigia:"",placaMoto:f.temVigia?f.placaMoto:"",rondaStatus:f.rondaStatus||"✅ Sim — Conforme",rondaFreq:f.rondaFreq||"A cada 1 hora",obsRonda:f.obsRonda,
   viaturaTipo:f.temViatura?f.viaturaTipo:"",viaturaEstado:f.temViatura?f.viaturaEstado:"",obsViatura:f.obsViatura,
-  outroLocal:f.outroLocal,obsOutro:f.obsOutro,situacao:f.situacao,obsGerais:f.obsGerais,providencias:f.providencias,
+  outroLocal:f.outroLocal,obsOutro:f.obsOutro,situacao:f.situacao||SITUACOES[0],obsGerais:f.obsGerais,providencias:f.providencias,
   assinatura:assinatura(),criadoEm:new Date().toISOString()};
- DB.vistorias.push(v);salvar();vist={checks:{},areas:{},fotos:{}};
+ DB.vistorias.push(v);salvar();vist=vistNovo();
  tela="painel";render();toast("✅ Vistoria salva — "+v.posto);
 }
 function rotuloCheck(v){return{ok:"✅ OK",irregular:"🔴 Irregular",atencao:"⚠️ Atenção",inoperante:"🔴 Inoperante",na:"— N/A"}[v]||v}
@@ -421,7 +509,8 @@ function detalheVistoria(id){
   if((ar&&(ar.status||ar.obs))||itens.length||(v.fotos||{})[a.id]){
    html+=`<h3>${a.nome}</h3>${ar&&ar.status?`<p>Status: <b>${esc(ar.status)}</b></p>`:""}`+
    itens.map(([i,x])=>`<div class="checkitem"><span>${esc(i)}</span><b>${rotuloCheck(x)}</b></div>`).join("")+
-   (ar&&ar.obs?`<p class="mut">${esc(ar.obs)}</p>`:"")+((v.fotos||{})[a.id]?`<img class="foto" src="${v.fotos[a.id]}">`:"")}});
+   (ar&&ar.obs?`<p class="mut">${esc(ar.obs)}</p>`:"")}});
+ if(fotosDaVistoria(v).length)html+=`<h3>📷 Fotos da situação (${fotosDaVistoria(v).length})</h3>`+galeriaFotos(v,true);
  [["Observações gerais",v.obsGerais],["Providências",v.providencias+(v.resolvidaEm?"\n✔ Resolvida em "+v.resolvidaEm+" por "+(v.resolvidaPor||""):"")],["Obs. uniforme",v.obsUniforme],["Obs. ronda",v.obsRonda],["Obs. viatura",v.obsViatura]]
   .forEach(([n,t])=>{if(t)html+=`<h3>${n}</h3><p>${esc(t)}</p>`});
  html+=`<div class="row" style="margin-top:14px"><button class="btn ghost" onclick="fecharModal()">Fechar</button>
@@ -462,6 +551,8 @@ function telaRelatorios(){
  <div class="card"><h2>📍 Ranking de postos visitados</h2>
  ${rank.length?rank.map(([p,n])=>`<div class="checkitem"><span style="min-width:130px"><b>${esc(p)}</b></span><span class="barra"><i style="width:${Math.round(n/rank[0][1]*100)}%"></i></span><span class="badge b-info">${n} visita${n>1?"s":""}</span></div>`).join(""):`<p class="mut">Sem visitas no filtro.</p>`}
  <button class="btn yel no-print" style="margin-top:12px" onclick="copiarResumoDia()">💬 Copiar resumo do dia (WhatsApp)</button></div>
+ ${lista.some(v=>fotosDaVistoria(v).length)?`<div class="card"><h2>📷 Fotos das vistorias</h2>
+ ${lista.filter(v=>fotosDaVistoria(v).length).map(v=>`<h3>${esc(v.posto)} · ${fmtData(v.data)} ${esc(v.hora)}</h3>${galeriaFotos(v,true)}`).join("")}</div>`:""}
  <div class="card"><h2>📋 Detalhamento</h2>${tabelaVistorias(lista)}
  ${ehAdmin()&&DB.vistorias.length?`<button class="btn bad sm no-print" onclick="limparBanco()">🗑️ Apagar todas as vistorias</button>`:""}</div>`;
 }
@@ -495,8 +586,8 @@ function baixarCSV(nome,linhas){
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=nome;a.click();
 }
 function exportarVistoriasCSV(){
- baixarCSV("vistorias-pj-supervisao.csv",[["Data","Hora","Posto","Supervisor","Colaborador","Função","Situação","Ronda","Assinatura"],
- ...vistoriasFiltradas().map(v=>[fmtData(v.data),v.hora,v.posto,v.supervisor,v.colaborador,v.funcao,v.situacao,v.rondaStatus,v.assinatura])]);
+ baixarCSV("vistorias-pj-supervisao.csv",[["Data","Hora","Posto","Supervisor","Colaborador","Função","Situação","Ronda","Fotos","Assinatura"],
+ ...vistoriasFiltradas().map(v=>[fmtData(v.data),v.hora,v.posto,v.supervisor,v.colaborador,v.funcao,v.situacao,v.rondaStatus,fotosDaVistoria(v).length,v.assinatura])]);
 }
 function exportarTurnosCSV(){
  baixarCSV("turnos-km-pj-supervisao.csv",[["Abertura","Encerramento","Supervisor","VTR","Placa","KM inicial","KM final","Percorrido","Status"],
@@ -603,7 +694,7 @@ function carregarDemo(){
  DB.vistorias.push({id:uid(),turnoId:t.id,supervisor:sup,placa:"ABC-1D23",tipoVtr:"Carro",posto:"Portaria Principal",
   colaborador:"Colaborador Exemplo A",funcao:"Porteiro",data:hoje(),hora:"07:30",turnoPosto:"Diurno (06h–18h)",
   checks:{uniforme:{"Camisa / camiseta padrão":"ok","Crachá visível":"irregular"},equipamentos:{"Câmeras de segurança":"ok"}},
-  areas:{hall:{status:"conforme",obs:""}},fotos:{},rondaStatus:"✅ Sim — Conforme",rondaFreq:"A cada 1 hora",
+  areas:{hall:{status:"conforme",obs:""}},fotos:{},fotosSituacao:[],rondaStatus:"✅ Sim — Conforme",rondaFreq:"A cada 1 hora",
   situacao:"⚠️ Conforme — com ressalvas",obsGerais:"Exemplo fictício de demonstração.",providencias:"Regularizar crachá.",
   assinatura:sup+" — Supervisor Diurno",criadoEm:new Date().toISOString(),demo:true});
  DB.demo=true;salvar();render();toast("Demonstração carregada (dados fictícios)");
