@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PJ Supervisão — Movimentações do Supervisor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a2a5e'/%3E%3Ctext x='32' y='40' font-family='Arial' font-size='26' font-weight='900' fill='%23ffc61a' text-anchor='middle'%3EPJ%3C/text%3E%3Cpath d='M12 50 Q32 58 52 48' stroke='%23ffc61a' stroke-width='4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#e9eef6;--card:#ffffff;--txt:#12233f;--mut:#64748b;--line:#dde6f2;--navy:#0a2a5e;--navy2:#1550b8;--yel:#ffc61a;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--teal:#0f766e;--radius:20px;--shadow:0 10px 30px rgba(10,42,94,.10),0 2px 8px rgba(10,42,94,.06)}
 html[data-tema="noite"]{--bg:#070f1f;--card:#101c33;--txt:#e9f0fb;--mut:#9fb0c9;--line:#22365a;--navy:#061831;--navy2:#0d3a86;--shadow:0 10px 30px rgba(0,0,0,.45)}
@@ -13,7 +14,8 @@ input,select,textarea{font:inherit;width:100%;padding:12px 13px;border:1.5px sol
 input:focus,select:focus,textarea:focus{border-color:var(--navy2);box-shadow:0 0 0 4px rgba(21,80,184,.16)}
 label{font-size:.8rem;font-weight:700;color:var(--mut);display:block;margin:12px 0 5px;letter-spacing:.01em}
 .top{background:linear-gradient(120deg,var(--navy),var(--navy2) 70%,#1d6fe0);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:11px;position:sticky;top:0;z-index:30;box-shadow:0 8px 24px rgba(10,42,94,.28)}
-.logo{background:linear-gradient(145deg,#ffd94d,var(--yel));color:#0a2a5e;font-weight:900;border-radius:13px;padding:8px 11px;box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
+.logo{display:inline-flex;flex:0 0 auto;filter:drop-shadow(0 4px 10px rgba(10,42,94,.35))}
+.printhead{display:none}
 .top h1{font-size:1.05rem;margin:0;line-height:1.15;letter-spacing:.01em}.top small{opacity:.88}
 .iconbtn{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:13px;padding:10px 12px;font-size:1rem;backdrop-filter:blur(6px)}
 .searchbtn{background:linear-gradient(145deg,#ffd94d,var(--yel));color:#0a2a5e;border:0;border-radius:999px;padding:11px 16px;font-weight:900;box-shadow:0 6px 16px rgba(255,198,26,.35)}
@@ -55,7 +57,9 @@ summary{font-weight:900;cursor:pointer}
 img.foto{max-width:100%;border-radius:14px;margin-top:8px}
 @media(min-width:900px){main{padding:20px}.card{padding:22px}}
 @media(max-width:560px){.kv{grid-template-columns:116px 1fr}th,td{padding:8px 5px}.checkitem{flex-direction:column;align-items:flex-start}.searchbtn{padding:10px 12px}}
-@media print{.top,.nav,.no-print{display:none!important}main{max-width:none}.card{box-shadow:none}body{background:#fff}}
+@media print{.top,.nav,.no-print{display:none!important}main{max-width:none}.card{box-shadow:none}body{background:#fff}
+.printhead{display:flex;align-items:center;gap:12px;border-bottom:3px solid #ffc61a;padding:4px 2px 12px;margin-bottom:14px;color:#0a2a5e}
+.printhead b{font-size:1.25rem}.printhead small{display:block;color:#64748b}}
 </style>
 </head>
 <body>
@@ -66,7 +70,7 @@ img.foto{max-width:100%;border-radius:14px;margin-top:8px}
 
 <script>
 "use strict";
-const VERSAO="v1.0.0";
+const VERSAO="v1.0.1";
 const LS_KEY="pj_supervisao_v1", LS_TEMA="pj_supervisao_tema_v1", LS_SESSAO="pj_supervisao_sessao_v1";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -74,6 +78,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const hoje=()=>new Date().toISOString().slice(0,10);
 const agoraHora=()=>new Date().toTimeString().slice(0,5);
 const fmtData=d=>d?d.split("-").reverse().join("/"):"—";
+function logoPJ(tam){tam=tam||44;return`<svg class="logo" width="${tam}" height="${tam}" viewBox="0 0 64 64" role="img" aria-label="Logo PJ"><defs><linearGradient id="pjg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1550b8"/><stop offset="1" stop-color="#0a2a5e"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#pjg)"/><rect x="2.5" y="2.5" width="59" height="59" rx="13" fill="none" stroke="#ffc61a" stroke-width="2" opacity=".85"/><text x="32" y="39" font-family="Inter,Arial,sans-serif" font-size="25" font-weight="900" letter-spacing="1" fill="#ffc61a" text-anchor="middle">PJ</text><path d="M13 49 Q32 57 51 47" stroke="#ffc61a" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`}
 const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 
 const LISTAS_PADRAO={
@@ -95,9 +100,9 @@ const SITUACOES=["✅ Conforme — sem pendências","⚠️ Conforme — com res
 function estadoPadrao(){return{usuarios:[],listas:JSON.parse(JSON.stringify(LISTAS_PADRAO)),turnos:[],vistorias:[],demo:false}}
 let DB=carregar();
 let sessao=localStorage.getItem(LS_SESSAO)||"";
-let tela="painel", cadAba="supervisores";
+let tela="painel", cadAba="colaboradores";
 let vist={checks:{},areas:{},fotos:{}};
-let filtros={periodo:"todos",supervisor:"",situacao:"",busca:""};
+let filtros={periodo:"todos",supervisor:"",situacao:""};
 
 function carregar(){try{const d=JSON.parse(localStorage.getItem(LS_KEY));if(d&&d.listas)return Object.assign(estadoPadrao(),d)}catch(e){}return estadoPadrao()}
 function salvar(){localStorage.setItem(LS_KEY,JSON.stringify(DB))}
@@ -112,7 +117,7 @@ function alternarTema(){const atual=document.documentElement.dataset.tema;localS
 function telaLogin(){
  const primeiro=DB.usuarios.length===0;
  $("app").innerHTML=`<div class="loginwrap"><div class="loginbox">
-  <div class="row"><span class="logo fix">PJ</span><div><h1 style="margin:0;font-size:1.25rem">PJ Supervisão</h1><div class="mut small">Movimentações do Supervisor · ${VERSAO}</div></div>
+  <div class="row">${logoPJ(58)}<div><h1 style="margin:0;font-size:1.35rem">PJ Supervisão</h1><div class="mut small">Movimentações do Supervisor · ${VERSAO}</div><div class="small" style="font-weight:800;color:var(--navy2)">PJ Tecnologia e Sistemas</div></div>
   <button class="btn ghost sm fix" onclick="alternarTema()">🌙/☀️</button></div>
   <h2>${primeiro?"Primeiro acesso — criar administrador":"Entrar"}</h2>
   ${primeiro?`<label>Seu nome</label><input id="lg_nome" autocomplete="name">`:""}
@@ -148,12 +153,11 @@ function render(){
  else if(tela==="turnos")corpo=telaTurnos();
  else if(tela==="vistoria")corpo=telaVistoria();
  else if(tela==="relatorios")corpo=telaRelatorios();
- else if(tela==="banco")corpo=telaBanco();
  else if(tela==="cadastros")corpo=telaCadastros();
  else if(tela==="usuarios")corpo=telaUsuarios();
  else if(tela==="config")corpo=telaConfig();
  $("app").innerHTML=`
- <header class="top"><button class="iconbtn" onclick="abrirDrawer()">☰</button><span class="logo">PJ</span>
+ <header class="top"><button class="iconbtn" onclick="abrirDrawer()">☰</button>${logoPJ(42)}
   <div style="flex:1"><h1>PJ Supervisão</h1><small>${esc(u.nome)} · ${u.perfil==="admin"?"Administrador":esc(u.turno||"Supervisor")} · ${VERSAO}</small></div>
   <button class="searchbtn" onclick="abrirBusca()">🔍 Buscar</button>
   <button class="iconbtn" onclick="alternarTema()" title="Dia/Noite">🌙</button></header>
@@ -163,9 +167,8 @@ function render(){
 function ir(t){tela=t;fecharDrawer();render();window.scrollTo(0,0)}
 function abrirDrawer(){
  const ativos=DB.turnos.filter(t=>t.status==="ativo").length;
- $("drawerPainel").innerHTML=`<div class="row"><span class="logo fix">PJ</span><div><b>PJ Supervisão</b><div class="mut small">${VERSAO}</div></div></div>
- ${[["painel","🏠 Painel"],["turnos","👥 Turnos ("+ativos+" ativo"+(ativos===1?"":"s")+")"],["vistoria","📋 Nova vistoria"],["relatorios","📊 Relatórios"],["banco","🗄️ Banco de dados"],["cadastros","⚙️ Cadastros"],["usuarios","👤 Usuários"],["config","🛠️ Configuração e backup"]].map(([t,n])=>`<button class="item" onclick="ir('${t}')">${n}</button>`).join("")}
- <button class="item" onclick="alternarTema()">🌙/☀️ Tema dia/noite</button>
+ $("drawerPainel").innerHTML=`<div class="row">${logoPJ(50)}<div><b>PJ Supervisão</b><div class="mut small">PJ Tecnologia e Sistemas · ${VERSAO}</div><div class="mut small">${ativos} turno(s) ativo(s)</div></div></div>
+ ${[["cadastros","⚙️ Cadastros"],["usuarios","👤 Usuários"],["config","🛠️ Configuração e backup"]].map(([t,n])=>`<button class="item" onclick="ir('${t}')">${n}</button>`).join("")}
  <button class="item" onclick="sair()">🚪 Sair</button>`;
  $("drawer").classList.add("aberto");
 }
@@ -186,6 +189,10 @@ function adicionarNaLista(lista,selectId){
  if(!DB.listas[lista].some(x=>norm(x)===norm(v)))DB.listas[lista].push(v);
  salvar();render();const s=$(selectId);if(s)s.value=v;toast("Adicionado: "+v);
 }
+function opcoesSupervisores(sel){
+ const nomes=[...new Set([...DB.usuarios.filter(u=>u.ativo!==false).map(u=>u.nome),...DB.listas.supervisores])];
+ return`<option value="">— Selecione —</option>`+nomes.map(v=>`<option ${v===sel?"selected":""}>${esc(v)}</option>`).join("");
+}
 function badgeSituacao(s){
  if(!s)return`<span class="badge b-mut">—</span>`;
  const cls=s.includes("🔴")?"b-bad":s.includes("⚠️")||s.includes("🔄")?"b-warn":"b-ok";
@@ -196,18 +203,13 @@ function kmTurno(t){return(t.kmFim!=null&&t.kmIni!=null)?Math.max(0,t.kmFim-t.km
 function telaPainel(){
  const ativos=DB.turnos.filter(t=>t.status==="ativo");
  const hojeV=DB.vistorias.filter(v=>v.data===hoje()).length;
- const kmTotal=DB.turnos.reduce((a,t)=>a+(kmTurno(t)||0),0);
- const graves=DB.vistorias.filter(v=>v.situacao&&v.situacao.includes("🔴")).length;
- const recentes=[...DB.vistorias].sort((a,b)=>(b.criadoEm||"").localeCompare(a.criadoEm||"")).slice(0,8);
+ const recentes=[...DB.vistorias].sort((a,b)=>(b.criadoEm||"").localeCompare(a.criadoEm||"")).slice(0,5);
  const conformes=DB.vistorias.filter(v=>(v.situacao||"").includes("✅")).length;
  const conformidade=DB.vistorias.length?Math.round(conformes/DB.vistorias.length*100):100;
  const pendencias=DB.vistorias.filter(v=>v.providencias&&!v.resolvidaEm);
  return`<div class="grid">
   <div class="stat"><b>${ativos.length}</b><span>Turnos ativos</span></div>
   <div class="stat"><b>${hojeV}</b><span>Vistorias hoje</span></div>
-  <div class="stat"><b>${DB.vistorias.length}</b><span>Vistorias no total</span></div>
-  <div class="stat"><b>${kmTotal}</b><span>KM percorridos</span></div>
-  <div class="stat"><b>${graves}</b><span>Inconformidades graves</span></div>
   <div class="stat"><b>${conformidade}%</b><span>Conformidade</span></div>
   <div class="stat"><b>${pendencias.length}</b><span>Pendências abertas</span></div></div>
  ${pendencias.length?`<div class="card"><h2>⚠️ Pendências / providências abertas</h2>
@@ -229,7 +231,8 @@ function telaTurnos(){
  const ativos=DB.turnos.filter(t=>t.status==="ativo");
  const hist=[...DB.turnos].filter(t=>t.status!=="ativo").sort((a,b)=>(b.dataIni+b.horaIni).localeCompare(a.dataIni+a.horaIni));
  return`<div class="card"><h2>🟢 Abrir turno (multi turnos)</h2>
-  ${campoLista("Supervisor","t_supervisor","supervisores",usuario().nome)}
+  <label>Supervisor</label><select id="t_supervisor">${opcoesSupervisores(usuario().nome)}</select>
+  <p class="mut small" style="margin:4px 0 0">Supervisores são gerenciados em ☰ Usuários.</p>
   <div class="grid"><div><label>Data início</label><input type="date" id="t_data" value="${hoje()}"></div>
   <div><label>Hora início</label><input type="time" id="t_hora" value="${agoraHora()}"></div></div>
   ${campoLista("Placa da VTR","t_placa","veiculos")}
@@ -250,8 +253,7 @@ function telaTurnos(){
   <td>${t.kmIni??"—"} → ${t.kmFim??"—"}</td><td><b>${kmTurno(t)??"—"}</b></td>
   <td><span class="badge ${t.status==="encerrado"?"b-info":"b-mut"}">${esc(t.status)}</span></td></tr>`).join("")}</table>`
  :`<p class="mut">Nenhum turno encerrado ainda.</p>`}
- <div class="row no-print"><button class="btn ghost" onclick="exportarTurnosCSV()">📊 Excel/CSV</button>
- <button class="btn ghost" onclick="window.print()">📄 PDF (imprimir)</button></div></div>`;
+<p class="mut small">Exportações ficam em Relatórios.</p></div>`;
 }
 function abrirTurno(){
  const supervisor=$("t_supervisor").value,km=$("t_km").value;
@@ -305,7 +307,7 @@ function telaVistoria(){
   <button class="btn ok" onclick="ir('turnos')">👥 Ir para Turnos</button></div>`;
  const f=vist.form||{};
  const val=(id,padrao)=>esc(f[id]??padrao??"");
- return`<div class="card"><h2>📋 Vistoria de posto</h2>
+ return`<div class="card"><h2>1 · Identificação do posto</h2>
   <label>Turno ativo</label><select id="v_turno">${ativos.map(t=>`<option value="${t.id}" ${f.turnoId===t.id?"selected":""}>${esc(t.supervisor)} · ${esc(t.placa||"sem VTR")} · desde ${esc(t.horaIni)}</option>`).join("")}</select>
   ${campoLista("Posto / Local","v_posto","postos",f.posto)}
   ${campoLista("Colaborador vistoriado","v_colab","colaboradores",f.colaborador)}
@@ -318,35 +320,34 @@ function telaVistoria(){
   <div><label>Horário</label><input type="time" id="v_hora" value="${val("hora",agoraHora())}"></div>
   <div><label>Turno do posto</label><select id="v_turnoPosto">${["Diurno (06h–18h)","Noturno (18h–06h)","12x36 Dia","12x36 Noite"].map(o=>`<option ${f.turnoPosto===o?"selected":""}>${o}</option>`).join("")}</select></div></div>
  </div>
- <div class="card"><h2>🏢 Inspeção de Portaria</h2>
+ <div class="card"><h2>2 · Portaria — uniforme e equipamentos</h2>
   <h3>👕 Uniforme do colaborador</h3>${UNIFORME.map(i=>segCheck("uniforme",i,OP_OK)).join("")}
-  <label>Observação — Uniforme</label><textarea id="v_obsUniforme" rows="2">${val("obsUniforme")}</textarea>
+  <details><summary class="mut small">Observação do uniforme (opcional)</summary><textarea id="v_obsUniforme" rows="2">${val("obsUniforme")}</textarea></details>
   <h3>📡 Equipamentos eletrônicos</h3>${EQUIP.map(i=>segCheck("equipamentos",i,OP_EQUIP)).join("")}
  </div>
- <div class="card"><h2>🔦 Ronda</h2>
+ <div class="card"><h2>3 · Ronda</h2>
   <label>Tem vigia de plantão (rondante)?</label>
   <div class="seg"><button type="button" class="${f.temVigia?"sel-ok":""}" onclick="vistForm('temVigia',true)">Sim</button>
   <button type="button" class="${f.temVigia===false?"sel-mut":""}" onclick="vistForm('temVigia',false)">Não</button></div>
   ${f.temVigia?campoLista("Vigia (rondante)","v_vigia","colaboradores",f.vigia)+`
-   <label>Placa da moto</label><input id="v_placaMoto" value="${val("placaMoto")}" placeholder="Ex.: ABC-1D23">
-   <h3>🔧 Vistoria da moto</h3>${MOTO.map(i=>segCheck("moto",i,OP_EQUIP)).join("")}`:""}
-  <label>Status da ronda</label><select id="v_rondaStatus">${["✅ Sim — Conforme","⚠️ Sim — Com ressalvas","🔴 Não realizada","— Não aplicável"].map(o=>`<option ${f.rondaStatus===o?"selected":""}>${o}</option>`).join("")}</select>
-  <label>Frequência</label><select id="v_rondaFreq">${["A cada 30 min","A cada 1 hora","A cada 2 horas","Conforme escala","Esporádica"].map(o=>`<option ${f.rondaFreq===o?"selected":""}>${o}</option>`).join("")}</select>
+   ${campoLista("Placa da moto","v_placaMoto","veiculos",f.placaMoto)}
+   <h3>🔧 Moto do rondante</h3>${MOTO.map(i=>segCheck("moto",i,OP_EQUIP)).join("")}`:""}
+  <label>Status da ronda</label><select id="v_rondaStatus" onchange="vistForm('rondaStatus',this.value)">${["✅ Sim — Conforme","⚠️ Sim — Com ressalvas","🔴 Não realizada","— Não aplicável"].map(o=>`<option ${f.rondaStatus===o?"selected":""}>${o}</option>`).join("")}</select>
+  ${(f.rondaStatus||"").startsWith("✅")||(f.rondaStatus||"").startsWith("⚠️")||!f.rondaStatus?`<label>Frequência</label><select id="v_rondaFreq">${["A cada 30 min","A cada 1 hora","A cada 2 horas","Conforme escala","Esporádica"].map(o=>`<option ${f.rondaFreq===o?"selected":""}>${o}</option>`).join("")}</select>
   <h3>Pontos de verificação</h3>${PONTOS_RONDA.map(i=>segCheck("ronda",i,[{v:"ok",t:"OK",c:"ok"},{v:"irregular",t:"Irregular",c:"bad"}])).join("")}
-  <label>Ocorrências / observações da ronda</label><textarea id="v_obsRonda" rows="2">${val("obsRonda")}</textarea>
+  <label>Ocorrências / observações da ronda</label><textarea id="v_obsRonda" rows="2">${val("obsRonda")}</textarea>`:""}
  </div>
- <div class="card"><h2>🚗 Viatura do posto</h2>
-  <label>Tem viatura neste posto?</label>
+ <div class="card"><h2>4 · Viatura fixa do posto</h2>
+  <label>Tem viatura fixa neste posto? <span class="mut">(não é a VTR do supervisor)</span></label>
   <div class="seg"><button type="button" class="${f.temViatura?"sel-ok":""}" onclick="vistForm('temViatura',true)">Sim</button>
   <button type="button" class="${f.temViatura===false?"sel-mut":""}" onclick="vistForm('temViatura',false)">Não</button></div>
-  ${f.temViatura?campoLista("Tipo de viatura","v_viaturaTipo","tiposVtr",f.viaturaTipo)+`
+  ${f.temViatura?campoLista("Tipo da viatura fixa","v_viaturaTipo","tiposVtr",f.viaturaTipo)+`
    <label>Estado geral</label><div class="seg">${[["ok","OK","sel-ok"],["atencao","Atenção","sel-warn"],["problema","Com problemas","sel-bad"]].map(([v,t,c])=>`<button type="button" class="${f.viaturaEstado===v?c:""}" onclick="vistForm('viaturaEstado','${v}')">${t}</button>`).join("")}</div>
-   <label>Observações — Viatura do posto</label><textarea id="v_obsViatura" rows="2">${val("obsViatura")}</textarea>`
+   <details><summary class="mut small">Observação da viatura fixa (opcional)</summary><textarea id="v_obsViatura" rows="2">${val("obsViatura")}</textarea></details>`
   :`<p class="mut small">ℹ️ Posto sem viatura — campos não aplicáveis.</p>`}
  </div>
- <div class="card"><h2>☀️ Inspeção Diurna — Áreas Comuns</h2>
+ <div class="card"><h2>5 · Áreas comuns</h2>
   ${AREAS.map(a=>`<details><summary>${a.nome}</summary>
-    <label>Status do local</label><div class="seg">${[["conforme","✅ Conforme","sel-ok"],["atencao","⚠️ Atenção","sel-warn"],["irregular","🔴 Irregular","sel-bad"]].map(([v,t,c])=>`<button type="button" class="${(vist.areas[a.id]||{}).status===v?c:""}" onclick="marcarArea('${a.id}','${v}')">${t}</button>`).join("")}</div>
     ${a.itens.map(i=>segCheck("area_"+a.id,i,OP_OK)).join("")}
     <label>Observações</label><textarea id="v_obs_${a.id}" rows="2">${esc((vist.areas[a.id]||{}).obs||"")}</textarea>
     <label>📷 Foto do local</label><input type="file" accept="image/*" capture="environment" onchange="fotoArea('${a.id}',this)">
@@ -356,7 +357,7 @@ function telaVistoria(){
    <label>Nome do local</label><input id="v_outroLocal" value="${val("outroLocal")}" placeholder="Ex.: Salão de Festas, Playground, Cobertura...">
    <label>Observações</label><textarea id="v_obsOutro" rows="2">${val("obsOutro")}</textarea></details>
  </div>
- <div class="card"><h2>📌 Ocorrências e observações gerais</h2>
+ <div class="card"><h2>6 · Fechamento</h2>
   <label>Situação geral do posto</label><select id="v_situacao">${SITUACOES.map(o=>`<option ${f.situacao===o?"selected":""}>${o}</option>`).join("")}</select>
   <label>Observações gerais / ocorrências</label><textarea id="v_obsGerais" rows="3">${val("obsGerais")}</textarea>
   <label>Providências / ações determinadas</label><textarea id="v_providencias" rows="2" placeholder="Ações a serem tomadas, prazos, responsáveis...">${val("providencias")}</textarea>
@@ -369,14 +370,15 @@ function coletarFormVistoria(){
  if(!$("v_turno"))return;
  vist.form={turnoId:g("v_turno"),posto:g("v_posto"),colaborador:g("v_colab"),funcao:g("v_funcao"),
   colaborador2:g("v_colab2"),funcao2:g("v_funcao2"),data:g("v_data"),hora:g("v_hora"),turnoPosto:g("v_turnoPosto"),
-  obsUniforme:g("v_obsUniforme"),vigia:g("v_vigia"),placaMoto:g("v_placaMoto"),rondaStatus:g("v_rondaStatus"),
-  rondaFreq:g("v_rondaFreq"),obsRonda:g("v_obsRonda"),viaturaTipo:g("v_viaturaTipo"),obsViatura:g("v_obsViatura"),
+  obsUniforme:g("v_obsUniforme"),vigia:g("v_vigia"),placaMoto:g("v_placaMoto"),rondaStatus:g("v_rondaStatus")||(vist.form||{}).rondaStatus||"",
+  rondaFreq:g("v_rondaFreq")||(vist.form||{}).rondaFreq||"",obsRonda:g("v_obsRonda"),viaturaTipo:g("v_viaturaTipo"),obsViatura:g("v_obsViatura"),
   outroLocal:g("v_outroLocal"),obsOutro:g("v_obsOutro"),situacao:g("v_situacao"),obsGerais:g("v_obsGerais"),providencias:g("v_providencias"),
   temSegundo:(vist.form||{}).temSegundo,temVigia:(vist.form||{}).temVigia,temViatura:(vist.form||{}).temViatura,viaturaEstado:(vist.form||{}).viaturaEstado};
  AREAS.forEach(a=>{vist.areas[a.id]=vist.areas[a.id]||{};vist.areas[a.id].obs=g("v_obs_"+a.id)});
 }
 function vistForm(campo,valor){coletarFormVistoria();vist.form[campo]=valor;render()}
-function marcarArea(id,status){coletarFormVistoria();vist.areas[id]=vist.areas[id]||{};vist.areas[id].status=status;render()}
+function statusArea(id){const itens=Object.values(vist.checks["area_"+id]||{}).filter(Boolean);
+ return itens.includes("irregular")?"irregular":itens.length?"conforme":""}
 function fotoArea(id,input){
  const arq=input.files[0];if(!arq)return;coletarFormVistoria();
  const img=new Image();img.onload=()=>{const c=document.createElement("canvas");const esc2=Math.min(1,900/img.width);
@@ -393,7 +395,7 @@ function salvarVistoria(){
  const v={id:uid(),turnoId:turno.id,supervisor:turno.supervisor,placa:turno.placa,tipoVtr:turno.tipoVtr,
   posto:f.posto,colaborador:f.colaborador,funcao:f.funcao,colaborador2:f.temSegundo?f.colaborador2:"",funcao2:f.temSegundo?f.funcao2:"",
   data:f.data||hoje(),hora:f.hora||agoraHora(),turnoPosto:f.turnoPosto,checks:JSON.parse(JSON.stringify(vist.checks)),
-  areas:JSON.parse(JSON.stringify(vist.areas)),fotos:vist.fotos,obsUniforme:f.obsUniforme,
+  areas:Object.fromEntries(AREAS.map(a=>[a.id,{...(vist.areas[a.id]||{}),status:statusArea(a.id)||(vist.areas[a.id]||{}).status||""}])),fotos:vist.fotos,obsUniforme:f.obsUniforme,
   vigia:f.temVigia?f.vigia:"",placaMoto:f.temVigia?f.placaMoto:"",rondaStatus:f.rondaStatus,rondaFreq:f.rondaFreq,obsRonda:f.obsRonda,
   viaturaTipo:f.temViatura?f.viaturaTipo:"",viaturaEstado:f.temViatura?f.viaturaEstado:"",obsViatura:f.obsViatura,
   outroLocal:f.outroLocal,obsOutro:f.obsOutro,situacao:f.situacao,obsGerais:f.obsGerais,providencias:f.providencias,
@@ -433,8 +435,7 @@ function vistoriasFiltradas(){
  const dias={todos:0,"7":7,"30":30,"90":90}[filtros.periodo]||0;
  const limite=dias?new Date(Date.now()-dias*864e5).toISOString().slice(0,10):"";
  return DB.vistorias.filter(v=>(!limite||v.data>=limite)&&(!filtros.supervisor||v.supervisor===filtros.supervisor)
-  &&(!filtros.situacao||(v.situacao||"").includes(filtros.situacao))
-  &&(!filtros.busca||norm(v.posto+v.supervisor+v.colaborador+v.placa).includes(norm(filtros.busca))))
+  &&(!filtros.situacao||(v.situacao||"").includes(filtros.situacao)))
   .sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora));
 }
 function telaRelatorios(){
@@ -442,11 +443,12 @@ function telaRelatorios(){
  const ranking={};lista.forEach(v=>ranking[v.posto]=(ranking[v.posto]||0)+1);
  const rank=Object.entries(ranking).sort((a,b)=>b[1]-a[1]);
  const kmTotal=DB.turnos.reduce((a,t)=>a+(kmTurno(t)||0),0);
- return`<div class="card"><h2>📊 Relatório de vistorias</h2>
+ return`<div class="printhead">${logoPJ(52)}<div><b>PJ Supervisão</b><small>Relatório de vistorias · PJ Tecnologia e Sistemas · ${fmtData(hoje())}</small></div></div>
+ <div class="card"><h2>📊 Relatório de vistorias</h2>
  <div class="grid"><div><label>Período</label><select onchange="filtros.periodo=this.value;render()">
   ${[["todos","Todos os períodos"],["7","Últimos 7 dias"],["30","Últimos 30 dias"],["90","Últimos 90 dias"]].map(([v,t])=>`<option value="${v}" ${filtros.periodo===v?"selected":""}>${t}</option>`).join("")}</select></div>
  <div><label>Supervisor</label><select onchange="filtros.supervisor=this.value;render()"><option value="">Todos supervisores</option>
-  ${DB.listas.supervisores.map(s=>`<option ${filtros.supervisor===s?"selected":""}>${esc(s)}</option>`).join("")}</select></div>
+  ${[...new Set([...DB.usuarios.map(u=>u.nome),...DB.listas.supervisores])].map(s=>`<option ${filtros.supervisor===s?"selected":""}>${esc(s)}</option>`).join("")}</select></div>
  <div><label>Situação</label><select onchange="filtros.situacao=this.value;render()">
   ${[["","Todas situações"],["✅","✅ Conforme"],["⚠️","⚠️ Ressalvas"],["🔴","🔴 Grave"]].map(([v,t])=>`<option value="${v}" ${filtros.situacao===v?"selected":""}>${t}</option>`).join("")}</select></div></div>
  <div class="grid" style="margin-top:12px">
@@ -454,12 +456,14 @@ function telaRelatorios(){
   <div class="stat"><b>${kmTotal}</b><span>KM total</span></div>
   <div class="stat"><b>${DB.turnos.length}</b><span>Turnos</span></div>
   <div class="stat"><b>${new Set(DB.turnos.map(t=>t.placa).filter(Boolean)).size}</b><span>Placas</span></div></div>
- <div class="row no-print" style="margin-top:12px"><button class="btn ghost" onclick="exportarVistoriasCSV()">📊 Excel/CSV</button>
+ <div class="row no-print" style="margin-top:12px"><button class="btn ghost" onclick="exportarVistoriasCSV()">📊 Vistorias Excel/CSV</button>
+ <button class="btn ghost" onclick="exportarTurnosCSV()">🚗 Turnos/KM Excel/CSV</button>
  <button class="btn ghost" onclick="window.print()">📄 PDF (imprimir)</button></div></div>
  <div class="card"><h2>📍 Ranking de postos visitados</h2>
  ${rank.length?rank.map(([p,n])=>`<div class="checkitem"><span style="min-width:130px"><b>${esc(p)}</b></span><span class="barra"><i style="width:${Math.round(n/rank[0][1]*100)}%"></i></span><span class="badge b-info">${n} visita${n>1?"s":""}</span></div>`).join(""):`<p class="mut">Sem visitas no filtro.</p>`}
  <button class="btn yel no-print" style="margin-top:12px" onclick="copiarResumoDia()">💬 Copiar resumo do dia (WhatsApp)</button></div>
- <div class="card"><h2>📋 Detalhamento</h2>${tabelaVistorias(lista)}</div>`;
+ <div class="card"><h2>📋 Detalhamento</h2>${tabelaVistorias(lista)}
+ ${ehAdmin()&&DB.vistorias.length?`<button class="btn bad sm no-print" onclick="limparBanco()">🗑️ Apagar todas as vistorias</button>`:""}</div>`;
 }
 function tabelaVistorias(lista){
  if(!lista.length)return`<p class="mut">Nenhum registro encontrado.</p>`;
@@ -468,19 +472,6 @@ function tabelaVistorias(lista){
  <td>${esc(v.posto)}<br><span class="mut small">${esc(v.supervisor)}</span></td><td>${esc(v.colaborador)}</td>
  <td>${badgeSituacao(v.situacao)}</td><td>›</td></tr>`).join("")}</table>
  <p class="mut small">${lista.length} registro(s) · toque na linha para ver o card completo</p>`;
-}
-function telaBanco(){
- return`<div class="card"><h2>🗄️ Banco de dados — vistorias</h2>
- <label>Buscar</label><input placeholder="🔍 Buscar posto, supervisor, colaborador, placa..." value="${esc(filtros.busca)}"
-  oninput="filtros.busca=this.value;clearTimeout(window._bt);window._bt=setTimeout(render,350)">
- ${tabelaVistorias(vistoriasFiltradas())}
- ${ehAdmin()?`<button class="btn bad sm no-print" onclick="limparBanco()">🗑️ Apagar todas as vistorias</button>`:`<p class="mut small">Excluir registros é só do administrador.</p>`}</div>
- <div class="card"><h2>🚗 Turnos / Controle de KM</h2>
- ${DB.turnos.length?`<table><tr><th>Abertura</th><th>Supervisor</th><th>VTR / Placa</th><th>KM ini → fim</th><th>Percorrido</th><th>Status</th></tr>
- ${[...DB.turnos].sort((a,b)=>(b.dataIni+b.horaIni).localeCompare(a.dataIni+a.horaIni)).map(t=>`<tr><td>${fmtData(t.dataIni)} ${esc(t.horaIni)}</td>
- <td>${esc(t.supervisor)}</td><td>${esc(t.tipoVtr||"")} ${esc(t.placa||"—")}</td><td>${t.kmIni??"—"} → ${t.kmFim??"—"}</td>
- <td><b>${kmTurno(t)??"—"}</b></td><td><span class="badge ${t.status==="ativo"?"b-ok":t.status==="encerrado"?"b-info":"b-mut"}">${esc(t.status)}</span></td></tr>`).join("")}</table>`
- :`<p class="mut">Nenhum turno registrado.</p>`}</div>`;
 }
 function limparBanco(){if(!ehAdmin()||!confirm("Apagar TODAS as vistorias? Faça backup antes."))return;
  DB.vistorias=[];salvar();render()}
@@ -512,10 +503,10 @@ function exportarTurnosCSV(){
  ...DB.turnos.map(t=>[fmtData(t.dataIni)+" "+t.horaIni,t.dataFim?fmtData(t.dataFim)+" "+(t.horaFim||""):"",t.supervisor,t.tipoVtr,t.placa,t.kmIni,t.kmFim,kmTurno(t),t.status])]);
 }
 
-const CAD_ABAS=[["supervisores","👤 Supervisores"],["colaboradores","🧑‍💼 Colaboradores"],["postos","📍 Postos"],["funcoes","🏷️ Funções"],["veiculos","🚗 Veículos / Placas"],["tiposVtr","🏷️ Tipos VTR"]];
+const CAD_ABAS=[["colaboradores","🧑‍💼 Colaboradores"],["postos","📍 Postos"],["funcoes","🏷️ Funções"],["veiculos","🚗 Veículos / Placas"],["tiposVtr","🏷️ Tipos VTR"]];
 function telaCadastros(){
  const itens=DB.listas[cadAba];
- return`<div class="card"><h2>⚙️ Cadastros</h2><p class="mut small">Gerencie os itens que aparecem nos menus do formulário. Alterações refletem imediatamente nos selects.</p>
+ return`<div class="card"><h2>⚙️ Cadastros</h2><p class="mut small">Itens dos menus do formulário, refletidos na hora. Supervisores ficam em ☰ Usuários.</p>
  <div class="seg">${CAD_ABAS.map(([id,n])=>`<button class="${cadAba===id?"sel-ok":""}" onclick="cadAba='${id}';render()">${n}</button>`).join("")}</div>
  <div class="row" style="margin-top:12px"><input id="cad_novo" placeholder="Novo item...">
  <button class="btn yel fix" onclick="adicionarCadastro()">＋ Adicionar</button></div>
@@ -576,7 +567,7 @@ async function salvarUsuario(id){
 }
 function telaConfig(){
  return`<div class="card"><h2>🛠️ Configuração</h2>
- <p><b>PJ Supervisão</b> · ${VERSAO} · PJ Tecnologia e Sistemas</p>
+ <div class="row">${logoPJ(48)}<div><b>PJ Supervisão</b> · ${VERSAO}<div class="mut small">PJ Tecnologia e Sistemas</div></div></div>
  <p class="mut small">Sistema novo, separado do PJ Controle de Acesso — dados próprios neste aparelho. Faça backup antes de trocar de celular ou limpar o navegador.</p>
  <label>Tema</label><div class="seg">
  ${[["dia","☀️ Dia"],["noite","🌙 Noite"],["auto","📱 Automático"]].map(([v,t])=>`<button class="${(localStorage.getItem(LS_TEMA)||"auto")===v?"sel-ok":""}" onclick="localStorage.setItem('${LS_TEMA}','${v}');render()">${t}</button>`).join("")}</div></div>
@@ -633,7 +624,7 @@ function copiarResumoDia(){
  const ativos=DB.turnos.filter(t=>t.status==="ativo").length;
  const pend=DB.vistorias.filter(v=>v.providencias&&!v.resolvidaEm).length;
  const graves=vs.filter(v=>(v.situacao||"").includes("🔴")).length;
- const txt="📋 *PJ Supervisão — resumo de "+fmtData(hoje())+"*\n"
+ const txt="🟦🟨 *PJ Supervisão* · PJ Tecnologia e Sistemas\n📋 *Resumo de "+fmtData(hoje())+"*\n"
   +"• Vistorias hoje: "+vs.length+"\n• Turnos ativos: "+ativos
   +"\n• Inconformidades graves hoje: "+graves+"\n• Pendências abertas: "+pend
   +(vs.length?"\n\nPostos visitados: "+[...new Set(vs.map(v=>v.posto))].join(", "):"");
